@@ -514,10 +514,31 @@ describe('Dokumente', () => {
     assert.match(text, /Auf Wunsch der Arbeitnehmerin und im gegenseitigen Einverständnis verzichten die Parteien/)
     assert.match(text, /– nachfolgend Arbeitgeberin genannt –/)
     assert.match(text, /– nachfolgend Arbeitnehmerin genannt –/)
+    assert.match(text, /frei, ihn anzunehmen oder abzulehnen/)
+    assert.match(text, /Als Richtwert ist ein Pensum von 1 bis 2 Stunden pro Woche vorgesehen\. Ein Anspruch/)
+    assert.match(text, /bis spätestens am Vortag absagen/)
+    assert.match(text, /rechtzeitig abgesagten Einsatz wird kein Lohn bezahlt/)
+    assert.match(text, /Sagt sie später ab, wird die vereinbarte Zeit bezahlt \(Art\. 324 OR\)/)
+    assert.doesNotMatch(text, /einsehen/)
     assert.match(text, /Art\. 10 NAV Hausdienst/)
     assert.match(text, /Nichtberufsunfälle nicht über die Arbeitgeberin versichert/)
     assert.match(text, /Bern, den/)
     assert.doesNotMatch(text, /Arbeitsbewilligung/)
+  })
+
+  it('nimmt Pensum und übliche Einsatzzeit als Richtwert in den Satz, ohne doppelten Punkt', () => {
+    const text = texte(
+      arbeitsvertragDokument({
+        arbeitgeber: ARBEITGEBER,
+        person: person({ pensum: '2 Stunden alle 2 Wochen', einsatzzeiten: 'am Dienstagmorgen von 9 bis 11 Uhr.' }),
+        saetze,
+        datum: '2026-12-14',
+      }),
+    )
+    assert.match(
+      text,
+      /Als Richtwert ist ein Pensum von 2 Stunden alle 2 Wochen vorgesehen, in der Regel am Dienstagmorgen von 9 bis 11 Uhr\. Ein/,
+    )
   })
 
   it('verlangt bei Status S die Meldung vor dem Stellenantritt', () => {

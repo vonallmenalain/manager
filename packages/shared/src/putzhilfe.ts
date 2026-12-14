@@ -316,8 +316,11 @@ export const STANDARD_TAETIGKEIT =
 
 export const STANDARD_PENSUM = '1 bis 2 Stunden pro Woche'
 
-export const STANDARD_EINSATZZEITEN =
-  'nach gegenseitiger Absprache, in der Regel mindestens zwei Wochen im Voraus festgelegt'
+/**
+ * Die übliche Einsatzzeit, falls es eine gibt – im Vertrag „…, in der Regel am Dienstagmorgen".
+ * Standardmässig leer: Die Einsätze werden laufend vereinbart.
+ */
+export const STANDARD_EINSATZZEITEN = ''
 
 const angestellteFelder = z.object({
   vorname: z.string().trim().min(1, 'Bitte den Vornamen eingeben').max(80),

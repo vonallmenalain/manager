@@ -450,7 +450,9 @@ function ArtWahl({ value, onChange }: { value: EinsatzArt; onChange: (art: Einsa
 
 const ART_ERKLAERUNG: Record<EinsatzArt, string> = {
   arbeit: '',
-  ausfall: 'Abgesagt von uns: Die vereinbarte Zeit ist trotzdem geschuldet (Art. 324 OR).',
+  ausfall:
+    'Von uns erst am Einsatztag abgesagt: Die vereinbarte Zeit ist geschuldet (Art. 324 OR). ' +
+    'Bis zum Vortag abgesagte Einsätze nicht eintragen.',
   krank: 'Krank gemeldet: Lohnfortzahlung nach NAV Hausdienst – die ausgefallene Zeit erfassen.',
 }
 
@@ -1289,10 +1291,14 @@ function PersonDialog({
             className={eingabeKlasse}
           />
         </Beschriftet>
-        <Field label="Pensum" {...text('pensum')} />
         <Field
-          label="Einsatzzeiten"
-          hint={'Im Vertrag steht: „Die Einsätze werden …" und dann dieser Text.'}
+          label="Pensum (Richtwert)"
+          hint={'Ohne Anspruch auf Stunden. Im Vertrag: „Als Richtwert ist ein Pensum von … vorgesehen".'}
+          {...text('pensum')}
+        />
+        <Field
+          label="Übliche Einsatzzeit (freiwillig)"
+          hint={'Z. B. „am Dienstagmorgen von 9 bis 11 Uhr". Im Vertrag: „…, in der Regel …".'}
           {...text('einsatzzeiten')}
         />
         <Beschriftet label="Probezeit" id={ids.probezeit}>

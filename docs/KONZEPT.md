@@ -1477,8 +1477,17 @@ Arbeitgeberbeiträge, FAK, Verwaltungskosten nach der Staffel, Berufsunfall und
 Quellensteuer. Weil die AKB das Jahr als Ganzes rechnet, kann ihre Rechnung um ein paar
 Rappen von der Summe der Monate abweichen; die Jahresabrechnung zeigt die Differenz.
 
+**Einsätze nach Bedarf.** Der Vertrag regelt eine Anstellung ohne feste Stunden
+(„unechte Arbeit auf Abruf"): Die Arbeitgeberin fragt Termine an, die Putzhilfe darf jede
+Anfrage ablehnen, das Pensum im Vertrag ist ein Richtwert ohne Anspruch. Darum ist weder
+Bereitschaft noch ein Mindestpensum geschuldet. Einen zugesagten Termin kann die
+Arbeitgeberin bis zum Vortag ohne Lohnfolge absagen; sagt sie erst am Einsatztag ab, gerät
+sie in Annahmeverzug, und die Zeit ist nach Art. 324 OR geschuldet – das lässt sich nach
+Art. 362 OR nicht zum Nachteil der Arbeitnehmerin wegbedingen.
+
 **Drei Arten von Einsätzen.** „Gearbeitet", „Abgesagt, bezahlt" (die Arbeitgeberin sagt
-ab und es gibt keinen Ersatztermin – Art. 324 OR) und „Krank, bezahlt". Die
+erst am Einsatztag ab und es gibt keinen Ersatztermin – Art. 324 OR; rechtzeitig
+abgesagte Einsätze werden gar nicht eingetragen) und „Krank, bezahlt". Die
 Lohnfortzahlung bei Krankheit richtet sich nach Art. 324a OR und Art. 31 des NAV
 Hausdienst des Kantons Bern: ab drei Monaten Dauer des Arbeitsverhältnisses, im ersten
 und zweiten Dienstjahr einen Monat lang, danach länger. Auf eine Krankentaggeldversicherung
