@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { describe, it } from 'node:test'
 
 import {
+  abschnitte,
   angestellteInputSchema,
   arbeitsvertragDokument,
   berechneMonat,
@@ -108,7 +109,8 @@ describe('dokumentAlsPdf', () => {
     assert.match(text, /756\.9217\.0769\.85/)
     // Kyrillisch gibt es in Helvetica nicht – ersetzt, nicht abgestürzt.
     assert.match(text, /Muster-\?+/)
-    assert.match(text, /Seite 1 von 1/)
+    // Eine Seite braucht keine Seitenzahl.
+    assert.doesNotMatch(text, /Seite \d+ von/)
   })
 
   it('ergibt aus demselben Dokument dieselbe Datei', async () => {
@@ -130,5 +132,36 @@ describe('dokumentAlsPdf', () => {
     assert.match(text, /Seite 1 von [2-9]/)
     assert.match(text, /Krankentaggeldversicherung/)
     assert.match(text, /Arbeitnehmerin: Olha Muster-/)
+
+    // Umgebrochen wird zwischen zwei Abschnitten: Jede weitere Seite beginnt
+    // mit einer Überschrift, und die Unterschriften stehen nicht allein.
+    const seiten = text.split('\f').filter((seite) => seite.trim())
+    assert.ok(seiten.length >= 2)
+    for (const seite of seiten.slice(1)) {
+      const ersteZeile = seite.split('\n').find((zeile) => zeile.trim()) ?? ''
+      assert.match(ersteZeile.trim(), /^\d+\. \S/, `Seite beginnt mitten im Abschnitt: ${ersteZeile}`)
+    }
+    const letzte = seiten.at(-1) ?? ''
+    assert.match(letzte, /Arbeitnehmerin: Olha Muster-/)
+    assert.match(letzte, /\d+\. Schlussbestimmungen/)
+  })
+})
+
+describe('abschnitte', () => {
+  it('fasst eine Überschrift mit ihrem Text zusammen, die Unterschriften mit dem letzten', () => {
+    const gruppen = abschnitte([
+      { typ: 'titel', text: 'Vertrag' },
+      { typ: 'absatz', text: 'zwischen' },
+      { typ: 'ueberschrift', text: '1. Beginn' },
+      { typ: 'absatz', text: 'a' },
+      { typ: 'absatz', text: 'b' },
+      { typ: 'ueberschrift', text: '2. Schluss' },
+      { typ: 'absatz', text: 'c' },
+      { typ: 'unterschriften', ortDatum: 'Bern, den', felder: ['A', 'B'] },
+    ])
+    assert.deepEqual(
+      gruppen.map((gruppe) => gruppe.map((block) => block.typ)),
+      [['titel'], ['absatz'], ['ueberschrift', 'absatz', 'absatz'], ['ueberschrift', 'absatz', 'unterschriften']],
+    )
   })
 })

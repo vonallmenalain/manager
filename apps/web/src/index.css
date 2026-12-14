@@ -217,11 +217,36 @@
 /*
  * Drucken: nur das Blatt der Druckansicht (Lohnabrechnung, Vertrag), auf A4,
  * schwarz auf weiss – auch wenn das Gerät gerade im dunklen Modus ist.
+ *
+ * Ohne die Kopf- und Fusszeile des Browsers (Datum, Uhrzeit, Titel, Adresse,
+ * „1/1"): Chrome setzt sie in den Seitenrand und lässt sie ganz weg, wenn die
+ * erste Seite oben und unten keinen Rand hat – auch auf allen weiteren Seiten.
+ * Die erste Seite bekommt ihren Abstand deshalb als Innenabstand statt als
+ * Rand; gleich breit, das Blatt sieht aus wie vorher.
+ *
+ * Ab der zweiten Seite steht unten rechts „Seite 2 von 3". Eine Seitenzahl
+ * gibt es so nur, wo es mehr als eine Seite gibt.
  */
 @media print {
   @page {
     size: A4;
     margin: 16mm 16mm 18mm 18mm;
+
+    @bottom-right {
+      content: 'Seite ' counter(page) ' von ' counter(pages);
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      font-size: 8pt;
+      color: #64748b;
+    }
+  }
+
+  @page :first {
+    margin: 0;
+    padding: 16mm 16mm 18mm 18mm;
+
+    @bottom-right {
+      content: none;
+    }
   }
 
   html,
