@@ -53,9 +53,9 @@ registerRoute(
  *
  * Vorher stand hier ein `skipWaiting()` beim Einbau. Das tauschte den Worker
  * im Hintergrund aus, während die offene Seite unbeirrt mit dem alten Programm
- * weiterlief – und niemand erfuhr davon. Jetzt wartet der neue Worker, die App
- * zeigt einen Hinweis, und erst ein Tipp auf „Aktualisieren" schickt diese
- * Nachricht und lädt die Seite neu.
+ * weiterlief – und niemand erfuhr davon. Jetzt wartet der neue Worker, bis die
+ * offene App so weit ist: Sobald nichts mehr offen ist und Ruhe herrscht (oder
+ * auf „Jetzt laden"), schickt sie diese Nachricht und lädt die Seite neu.
  */
 self.addEventListener('message', (event) => {
   const nachricht = event.data as { type?: string } | null

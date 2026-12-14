@@ -63,7 +63,7 @@ export default defineConfig({
       srcDir: 'src',
       filename: 'sw.ts',
       /**
-       * Die App fragt, bevor sie sich austauscht.
+       * Die App tauscht sich selbst aus – aber erst, wenn es passt.
        *
        * Vorher stand hier 'autoUpdate'. Das klang richtig, war aber das
        * Gegenteil: Die eingebaute Registrierung meldet den Worker nur an – sie
@@ -73,8 +73,9 @@ export default defineConfig({
        * weiter. Auf dem Handy hiess das: App wegwischen und neu öffnen, sonst
        * nichts.
        *
-       * Mit 'prompt' wartet der neue Worker, die App merkt es und zeigt unten
-       * einen Hinweis. Registriert wird er von der App selbst (siehe
+       * Mit 'prompt' wartet der neue Worker, die App merkt es, zeigt unten
+       * einen Hinweis und lädt neu, sobald kein Fenster offen ist und eine
+       * Weile Ruhe herrscht. Registriert wird er von der App selbst (siehe
        * lib/appUpdate.ts) – deshalb injectRegister: null, sonst täte es das
        * eingebaute Skript ein zweites Mal.
        */

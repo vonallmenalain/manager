@@ -27,7 +27,7 @@ const queryClient = new QueryClient({
 
 // Vor dem ersten Zeichnen: Der Worker soll unabhängig davon anlaufen, was
 // die App gerade anzeigt – auch der Anmeldebildschirm gehört dazu.
-startAppUpdate()
+startAppUpdate({ speichert: () => queryClient.isMutating() > 0 })
 // Für das Teilen aus einer Installation von vor dem Umzug (siehe dort).
 wurzelWorkerAnmelden()
 

@@ -21,7 +21,7 @@ const queryClient = new QueryClient({
 })
 
 // Wie beim Manager: Der Worker läuft an, bevor irgendetwas gezeichnet wird.
-startAppUpdate()
+startAppUpdate({ speichert: () => queryClient.isMutating() > 0 })
 
 const container = document.getElementById('root')
 if (!container) throw new Error('Wurzelelement #root nicht gefunden')
