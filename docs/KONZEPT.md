@@ -292,7 +292,7 @@ erDiagram
   Abrechnungsnummer bei der Ausgleichskasse
 * `putzhilfe_angestellte` – je Putzhilfe eine Zeile mit Personalien, AHV-Nummer, Ausweis,
   IBAN, Ferienwochen, NBU und den Angaben für den Vertrag. Die **Lohnsätze** liegen als
-  JSON darin (gültig ab, Betrag, inkl./zzgl. Ferien) – eine Lohnerhöhung ist ein neuer
+  JSON darin (gültig ab, Betrag ohne Ferien) – eine Lohnerhöhung ist ein neuer
   Eintrag, die alten Monate rechnen weiter mit dem alten Satz. `vertrag_document_id`
   zeigt auf den zuletzt abgelegten Vertrag (`set null`). Löschen geht nur, solange kein
   Monat abgeschlossen ist
@@ -1467,9 +1467,12 @@ nachgetragen. Abgeschlossene Monate behalten die Sätze, mit denen sie gerechnet
 
 **Gerechnet wird wie die AKB.** `berechneMonat` in `packages/shared/src/putzhilfe.ts`:
 Grundlohn = Stunden × Stundenlohn, dazu die Ferienentschädigung als Zuschlag von
-w / (52 − w) – bei 4 Wochen 8.33 %. Wird der Stundenlohn „inkl. Ferien" vereinbart, teilt
-die App ihn in Grundlohn und Ferienanteil auf, damit die Abrechnung den Ferienlohn
-ausweist, wie es Art. 329d OR für den Stundenlohn verlangt. Abgezogen werden AHV/IV/EO,
+w / (52 − w) – bei 4 Wochen 8.33 %. Der Stundenlohn wird immer ohne Ferien erfasst; eine
+Wahl „inkl. Ferien" gibt es bewusst nicht (mehr). So steht der Ferienlohn auf jeder
+Abrechnung als eigener Betrag neben dem Grundlohn, wie es Art. 329d OR für den
+Stundenlohn verlangt, und der Vertrag nennt denselben Betrag wie die Abrechnung. Ein
+älterer Satz, der noch „inkl. Ferien" gespeichert hat, gilt als Betrag ohne Ferien; die
+Angabe fällt beim nächsten Speichern weg. Abgezogen werden AHV/IV/EO,
 ALV, Quellensteuer und – nur ab 8 Stunden pro Woche – die NBU-Prämie. Jeder Betrag wird
 auf 5 Rappen gerundet. Spesen kommen zur Auszahlung dazu, ohne Beiträge. Daneben steht,
 was die Arbeitgeberin für die AKB-Rechnung beiseitelegen sollte: Arbeitnehmer- und

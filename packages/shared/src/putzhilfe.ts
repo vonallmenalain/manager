@@ -298,13 +298,13 @@ export function ausweisPflicht(ausweis: Ausweis): 'meldung' | 'bewilligung' | nu
 export const lohnsatzSchema = z.object({
   /** Ab diesem Tag gilt der Satz – eine Lohnerhöhung ändert keinen alten Monat. */
   gueltigAb: isoDate,
-  /** Der vereinbarte Stundenlohn, brutto (vor den Abzügen). */
-  betragCents: z.number().int().min(1, 'Bitte einen Stundenlohn eingeben').max(100_000),
   /**
-   * Ob die Ferienentschädigung im Betrag schon enthalten ist („CHF 30
-   * inklusive Ferien") oder dazukommt („CHF 30 plus 8.33 % Ferien").
+   * Der vereinbarte Stundenlohn, brutto (vor den Abzügen) und immer ohne
+   * Ferien: Die Ferienentschädigung kommt dazu („CHF 30 plus 8.33 % Ferien").
+   * Ein älterer Satz, der noch „inkl. Ferien" gespeichert hat, gilt ebenso:
+   * Die Angabe wird nicht mehr beachtet und fällt beim nächsten Speichern weg.
    */
-  inklFerien: z.boolean().default(false),
+  betragCents: z.number().int().min(1, 'Bitte einen Stundenlohn eingeben').max(100_000),
 })
 
 export type Lohnsatz = z.infer<typeof lohnsatzSchema>
@@ -527,7 +527,6 @@ export interface Posten {
 export interface LohnZeile {
   minuten: number
   satzCents: number
-  inklFerien: boolean
   cents: number
 }
 
@@ -540,12 +539,9 @@ export interface Monatsabrechnung {
   lohnZeilen: LohnZeile[]
   ferienWochen: number
   ferienMillipercent: number
-  /** Ferienentschädigung, die zu den Stunden dazukommt. */
-  ferienZuschlagCents: number
-  /** Ferienentschädigung, die in einem Stundenlohn „inklusive Ferien" steckt. */
-  ferienImAnsatzCents: number
-  /** Lohn ohne Ferienentschädigung. */
+  /** Lohn ohne Ferienentschädigung: die Stunden mal den Stundenlohn. */
   grundlohnCents: number
+  /** Ferienentschädigung, die zum Grundlohn dazukommt. */
   ferienCents: number
   /** AHV-pflichtiger Lohn: Grundlohn plus Ferienentschädigung. */
   bruttoCents: number
@@ -603,32 +599,22 @@ export function berechneMonat(params: MonatsParameter): Monatsabrechnung | null 
   const quote = ferienQuote(person.ferienWochen)
 
   // Stunden je Stundenlohn: Ändert der Lohn mitten im Monat, stehen zwei Zeilen da.
-  const zeilen = new Map<string, LohnZeile>()
+  const zeilen = new Map<number, LohnZeile>()
   for (const einsatz of einsaetze) {
     const satz = lohnsatzAm(person.lohnsaetze, einsatz.datum)
     if (!satz) continue
-    const key = `${satz.betragCents}-${satz.inklFerien}`
-    const zeile = zeilen.get(key) ?? {
-      minuten: 0,
-      satzCents: satz.betragCents,
-      inklFerien: satz.inklFerien,
-      cents: 0,
-    }
+    const zeile = zeilen.get(satz.betragCents) ?? { minuten: 0, satzCents: satz.betragCents, cents: 0 }
     zeile.minuten += einsatz.minuten
-    zeilen.set(key, zeile)
+    zeilen.set(satz.betragCents, zeile)
   }
   const lohnZeilen = [...zeilen.values()].map((zeile) => ({
     ...zeile,
     cents: rundeAuf5Rappen((zeile.minuten * zeile.satzCents) / 60),
   }))
 
-  const ohneFerien = lohnZeilen.filter((z) => !z.inklFerien).reduce((s, z) => s + z.cents, 0)
-  const mitFerien = lohnZeilen.filter((z) => z.inklFerien).reduce((s, z) => s + z.cents, 0)
-  const ferienZuschlagCents = rundeAuf5Rappen(ohneFerien * quote)
-  const ferienImAnsatzCents = rundeAuf5Rappen((mitFerien * quote) / (1 + quote))
-  const ferienCents = ferienZuschlagCents + ferienImAnsatzCents
-  const bruttoCents = ohneFerien + ferienZuschlagCents + mitFerien
-  const grundlohnCents = bruttoCents - ferienCents
+  const grundlohnCents = lohnZeilen.reduce((summe, zeile) => summe + zeile.cents, 0)
+  const ferienCents = rundeAuf5Rappen(grundlohnCents * quote)
+  const bruttoCents = grundlohnCents + ferienCents
 
   const abzuege: Posten[] = [
     {
@@ -711,8 +697,6 @@ export function berechneMonat(params: MonatsParameter): Monatsabrechnung | null 
     lohnZeilen,
     ferienWochen: person.ferienWochen,
     ferienMillipercent: ferienMillipercent(person.ferienWochen),
-    ferienZuschlagCents,
-    ferienImAnsatzCents,
     grundlohnCents,
     ferienCents,
     bruttoCents,
@@ -751,10 +735,8 @@ export function stundenlohnAufschluesseln(
   nbuPflichtig: boolean,
 ): StundenlohnAufschluesselung {
   const quote = ferienQuote(ferienWochen)
-  const bruttoCents = satz.inklFerien ? satz.betragCents : Math.round(satz.betragCents * (1 + quote))
-  const ferienCents = satz.inklFerien
-    ? Math.round((satz.betragCents * quote) / (1 + quote))
-    : bruttoCents - satz.betragCents
+  const bruttoCents = Math.round(satz.betragCents * (1 + quote))
+  const ferienCents = bruttoCents - satz.betragCents
   const saetzeAbzug: Omit<Posten, 'cents'>[] = [
     { key: 'ahv', label: 'AHV/IV/EO', millipercent: saetze.ahvAn },
     { key: 'alv', label: 'ALV', millipercent: saetze.alvAn },
@@ -1234,10 +1216,7 @@ export function putzhilfeHinweise(daten: PutzhilfeDaten, heute: string): Hinweis
 
     const aktuell = lohnsatzAm(person.lohnsaetze, heute)
     if (aktuell) {
-      const grundlohn = aktuell.inklFerien
-        ? Math.round(aktuell.betragCents / (1 + ferienQuote(person.ferienWochen)))
-        : aktuell.betragCents
-      if (grundlohn < NAV_MINDESTLOHN_CENTS) {
+      if (aktuell.betragCents < NAV_MINDESTLOHN_CENTS) {
         hinweise.push({
           key: `mindestlohn-${person.id}`,
           ton: 'info',
