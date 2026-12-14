@@ -464,10 +464,10 @@ export function arbeitsvertragDokument(params: {
     { typ: 'titel', text: 'Arbeitsvertrag', unter: 'für Hausangestellte im Stundenlohn' },
     { typ: 'absatz', text: 'zwischen' },
     { typ: 'absatz', stil: 'stark', text: `${ag.name}${agAdresse ? `, ${agAdresse}` : ''}` },
-    { typ: 'absatz', text: '– nachfolgend Arbeitgeberin –' },
+    { typ: 'absatz', text: '– nachfolgend Arbeitgeberin genannt –' },
     { typ: 'absatz', text: 'und' },
     { typ: 'absatz', stil: 'stark', text: `${name}${anAngaben ? `, ${anAngaben}` : ''}` },
-    { typ: 'absatz', text: '– nachfolgend Arbeitnehmerin –' },
+    { typ: 'absatz', text: '– nachfolgend Arbeitnehmerin genannt –' },
   )
 
   abschnitt(
@@ -551,8 +551,10 @@ export function arbeitsvertragDokument(params: {
       'oder Schwangerschaft, richtet sich die Lohnfortzahlung nach Art. 31 und 32 des Normalarbeitsvertrags für ' +
       'den Hausdienst des Kantons Bern (NAV Hausdienst). Massgebend ist der durchschnittliche Lohn der letzten ' +
       'zwölf Monate, bei kürzerer Dauer der bisherigen Monate.',
-    'Die Pflicht zum Abschluss einer Krankentaggeldversicherung nach Art. 35 Abs. 3 Bst. b und Art. 36 ' +
-      'NAV Hausdienst wird ausdrücklich wegbedungen.',
+    'Auf Wunsch der Arbeitnehmerin und im gegenseitigen Einverständnis verzichten die Parteien auf eine ' +
+      'Krankentaggeldversicherung. Die Pflicht zu deren Abschluss nach Art. 35 Abs. 3 Bst. b und Art. 36 ' +
+      'NAV Hausdienst wird ausdrücklich wegbedungen. Die Arbeitnehmerin nimmt zur Kenntnis, dass sie bei ' +
+      'längerer Krankheit nach Ablauf der Lohnfortzahlung keinen Lohnersatz erhält.',
     'Eine Arbeitsunfähigkeit meldet die Arbeitnehmerin sofort. Dauert sie länger als drei Arbeitstage, legt ' +
       'sie ein Arztzeugnis vor. Soweit sie obligatorisch gegen die Folgen der Verhinderung versichert ist, ' +
       'etwa bei Unfall oder Mutterschaft, gilt Art. 324b OR; die Mutterschaftsentschädigung richtet sich nach ' +

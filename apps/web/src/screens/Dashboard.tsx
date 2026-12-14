@@ -1,9 +1,11 @@
 import {
   formatAmount,
+  formatDate as formatDatumMitJahr,
   formatStunden,
   monthListLabel,
   monthName,
   putzhilfeHinweise,
+  vollerName,
   werteJahrAus,
   type PublicUser,
 } from '@manager/shared'
@@ -267,6 +269,22 @@ function PutzhilfeCard() {
     )
   }
 
+  const dringend = putzhilfeHinweise(daten, heute).find((hinweis) => hinweis.ton === 'wichtig')
+
+  // Vor dem ersten Arbeitstag gibt es keinen laufenden Monat, nur den Beginn.
+  if (person.eintritt > heute) {
+    return (
+      <Kachel titel="Putzhilfe" to="/putzhilfe">
+        <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+          {vollerName(person)} beginnt am {formatDatumMitJahr(person.eintritt)}.
+        </p>
+        {dringend ? (
+          <p className="mt-2 text-sm text-amber-800 dark:text-amber-300">{dringend.text}</p>
+        ) : null}
+      </Kachel>
+    )
+  }
+
   const year = Number(heute.slice(0, 4))
   const month = Number(heute.slice(5, 7))
   const monat = werteJahrAus({
@@ -276,7 +294,6 @@ function PutzhilfeCard() {
     abschluesse: daten.abschluesse,
     saetze: daten.saetze,
   }).monate[month - 1]
-  const dringend = putzhilfeHinweise(daten, heute).find((hinweis) => hinweis.ton === 'wichtig')
 
   return (
     <Kachel titel="Putzhilfe" to="/putzhilfe">

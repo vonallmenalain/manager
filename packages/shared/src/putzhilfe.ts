@@ -1088,11 +1088,24 @@ export function werteJahrAus(params: JahresParameter): Jahresauswertung {
   }
 }
 
-/** Die Jahre, in denen es für eine Person etwas zu sehen gibt – mindestens das laufende. */
+/**
+ * Die Jahre, in denen es für eine Person etwas zu sehen gibt: das Jahr des Eintritts, jedes Jahr
+ * mit Einsätzen oder Abschlüssen und das laufende, solange sie angestellt ist. Vor dem Eintritt
+ * gibt es das laufende Jahr nicht – wer im Dezember für eine Anstellung ab Januar einrichtet,
+ * sähe sonst ein leeres Jahr, in dem sie nie gearbeitet hat.
+ */
 export function putzhilfeJahre(daten: PutzhilfeDaten, personId: string, heute: string): number[] {
-  const jahre = new Set<number>([Number(heute.slice(0, 4))])
+  const jahre = new Set<number>()
+  const laufend = Number(heute.slice(0, 4))
   const person = daten.angestellte.find((p) => p.id === personId)
-  if (person) jahre.add(Number(person.eintritt.slice(0, 4)))
+  if (person) {
+    const von = Number(person.eintritt.slice(0, 4))
+    const bis = person.austritt ? Number(person.austritt.slice(0, 4)) : laufend
+    jahre.add(von)
+    if (laufend >= von && laufend <= bis) jahre.add(laufend)
+  } else {
+    jahre.add(laufend)
+  }
   for (const einsatz of daten.einsaetze) {
     if (einsatz.angestellteId === personId) jahre.add(Number(einsatz.datum.slice(0, 4)))
   }
@@ -1100,6 +1113,12 @@ export function putzhilfeJahre(daten: PutzhilfeDaten, personId: string, heute: s
     if (abschluss.angestellteId === personId) jahre.add(abschluss.year)
   }
   return [...jahre].sort((a, b) => a - b)
+}
+
+/** Das gewünschte Jahr, wenn es es gibt, sonst das nächstliegende (bei Gleichstand das spätere). */
+export function naechstesJahr(jahre: readonly number[], wunsch: number): number {
+  if (jahre.length === 0 || jahre.includes(wunsch)) return wunsch
+  return jahre.reduce((best, jahr) => (Math.abs(jahr - wunsch) <= Math.abs(best - wunsch) ? jahr : best))
 }
 
 // --------------------------------------------------------------- Hinweise

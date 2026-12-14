@@ -10,12 +10,14 @@ import {
   formatIban,
   jahresabrechnungDokument,
   lohnabrechnungDokument,
+  naechstesJahr,
   parseSatz,
   parseStunden,
   personKopf,
   pruefeAhvNummer,
   pruefeIban,
   putzhilfeHinweise,
+  putzhilfeJahre,
   rundeAuf5Rappen,
   saetzeFuerJahr,
   stundenlohnAufschluesseln,
@@ -429,6 +431,40 @@ describe('putzhilfeHinweise', () => {
   })
 })
 
+describe('putzhilfeJahre', () => {
+  const leer: PutzhilfeDaten = {
+    arbeitgeber: ARBEITGEBER,
+    angestellte: [person()],
+    einsaetze: [],
+    abschluesse: [],
+    saetze: [],
+    jahre: [],
+  }
+
+  it('zeigt vor dem Eintritt nur das erste Arbeitsjahr, nicht das laufende', () => {
+    assert.deepEqual(putzhilfeJahre(leer, 'p1', '2026-12-14'), [2027])
+    assert.equal(naechstesJahr(putzhilfeJahre(leer, 'p1', '2026-12-14'), 2026), 2027)
+  })
+
+  it('führt das laufende Jahr, solange die Putzhilfe angestellt ist', () => {
+    assert.deepEqual(putzhilfeJahre(leer, 'p1', '2029-03-01'), [2027, 2029])
+    const ausgetreten = { ...leer, angestellte: [person({ austritt: '2028-06-30' })] }
+    assert.deepEqual(putzhilfeJahre(ausgetreten, 'p1', '2030-01-10'), [2027])
+  })
+
+  it('zeigt ein Jahr mit Einsätzen auch vor dem Eintritt', () => {
+    const daten = { ...leer, einsaetze: [einsatz('2026-12-18', 2)] }
+    assert.deepEqual(putzhilfeJahre(daten, 'p1', '2026-12-20'), [2026, 2027])
+  })
+
+  it('wählt das nächstliegende Jahr, bei Gleichstand das spätere', () => {
+    assert.equal(naechstesJahr([2027, 2029], 2029), 2029)
+    assert.equal(naechstesJahr([2027, 2029], 2028), 2029)
+    assert.equal(naechstesJahr([2027, 2029], 2031), 2029)
+    assert.equal(naechstesJahr([], 2026), 2026)
+  })
+})
+
 describe('Dokumente', () => {
   const saetze = saetzeFuerJahr(2027, [])
 
@@ -475,6 +511,9 @@ describe('Dokumente', () => {
     assert.match(text, /Stundenlohn von CHF 30\.00 brutto, zuzüglich Ferienentschädigung/)
     assert.match(text, /Bruttolohn pro Stunde \| 32\.50/)
     assert.match(text, /Art\. 35 Abs\. 3 Bst\. b und Art\. 36 NAV Hausdienst wird ausdrücklich wegbedungen/)
+    assert.match(text, /Auf Wunsch der Arbeitnehmerin und im gegenseitigen Einverständnis verzichten die Parteien/)
+    assert.match(text, /– nachfolgend Arbeitgeberin genannt –/)
+    assert.match(text, /– nachfolgend Arbeitnehmerin genannt –/)
     assert.match(text, /Art\. 10 NAV Hausdienst/)
     assert.match(text, /Nichtberufsunfälle nicht über die Arbeitgeberin versichert/)
     assert.match(text, /Bern, den/)

@@ -1481,9 +1481,16 @@ Rappen von der Summe der Monate abweichen; die Jahresabrechnung zeigt die Differ
 ab und es gibt keinen Ersatztermin – Art. 324 OR) und „Krank, bezahlt". Die
 Lohnfortzahlung bei Krankheit richtet sich nach Art. 324a OR und Art. 31 des NAV
 Hausdienst des Kantons Bern: ab drei Monaten Dauer des Arbeitsverhältnisses, im ersten
-und zweiten Dienstjahr einen Monat lang, danach länger. Eine Krankentaggeldversicherung
-nach Art. 35/36 NAV ist im Vertrag schriftlich wegbedungen; bei einem Pensum von ein bis
-zwei Stunden pro Woche wäre die Prämie grösser als das Risiko.
+und zweiten Dienstjahr einen Monat lang, danach länger. Auf eine Krankentaggeldversicherung
+nach Art. 35/36 NAV verzichten die Parteien im Vertrag schriftlich, auf Wunsch der
+Arbeitnehmerin und im gegenseitigen Einverständnis; sie nimmt zur Kenntnis, dass nach der
+Lohnfortzahlung kein Lohnersatz folgt. Bei einem Pensum von ein bis zwei Stunden pro Woche
+wäre die Prämie grösser als das Risiko.
+
+**Jahre erst ab dem Eintritt.** Die Übersicht führt das Jahr des Eintritts, jedes Jahr mit
+Einsätzen und das laufende, solange die Putzhilfe angestellt ist. Wer im Dezember für eine
+Anstellung ab Januar einrichtet, sieht deshalb gleich das erste Arbeitsjahr, und das Datum
+beim Erfassen steht bis dahin auf dem Eintritt.
 
 **Monatsabschluss hält fest, was abgerechnet wurde.** „Abschliessen und ablegen" speichert
 die Abrechnung als unveränderlichen Stand (`putzhilfe_abschluesse.abrechnung`, JSON) und
