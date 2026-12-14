@@ -1480,9 +1480,11 @@ Arbeitgeberbeiträge, FAK, Verwaltungskosten nach der Staffel, Berufsunfall und
 Quellensteuer. Weil die AKB das Jahr als Ganzes rechnet, kann ihre Rechnung um ein paar
 Rappen von der Summe der Monate abweichen; die Jahresabrechnung zeigt die Differenz.
 
-**Einsätze nach Bedarf.** Der Vertrag regelt eine Anstellung ohne feste Stunden
-(„unechte Arbeit auf Abruf"): Die Arbeitgeberin fragt Termine an, die Putzhilfe darf jede
-Anfrage ablehnen, das Pensum im Vertrag ist ein Richtwert ohne Anspruch. Darum ist weder
+**Einsätze nach Bedarf.** Der Vertrag regelt eine Anstellung ohne feste Stunden. Was er
+unter „Arbeitszeit" zum Umfang sagt, kommt ganz aus den Angaben zur Putzhilfe: Die Felder
+„Pensum" und „Übliche Einsatzzeit" stehen wörtlich als ein Absatz im Vertrag, als ganze
+Sätze (fehlt der Schlusspunkt, setzt ihn die App). Der Vorschlag für das Pensum hält fest,
+dass es ein Richtwert ohne Anspruch auf Stunden oder Einsätze ist – so ist weder
 Bereitschaft noch ein Mindestpensum geschuldet. Einen zugesagten Termin kann die
 Arbeitgeberin bis zum Vortag ohne Lohnfolge absagen; sagt sie erst am Einsatztag ab, gerät
 sie in Annahmeverzug, und die Zeit ist nach Art. 324 OR geschuldet – das lässt sich nach

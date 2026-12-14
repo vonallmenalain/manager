@@ -416,9 +416,14 @@ export function arbeitsvertragTitel(person: Pick<Angestellte, 'vorname' | 'nachn
  *
  * Die Kündigungsfristen folgen dem NAV (Art. 10), nicht dem OR.
  */
-/** Freitext aus den Stammdaten ohne Schlusspunkt, damit er mitten im Satz stehen kann. */
-function ohnePunkt(text: string): string {
-  return text.trim().replace(/[.\s]+$/, '')
+/**
+ * Freitext aus den Stammdaten, wie er erfasst ist – nur mit einem Punkt am
+ * Schluss, falls keiner dasteht.
+ */
+function alsSatz(text: string): string {
+  const satz = text.trim().replace(/\s+/g, ' ')
+  if (!satz) return ''
+  return /[.!?:)"»“]$/.test(satz) ? satz : `${satz}.`
 }
 
 export function arbeitsvertragDokument(params: {
@@ -476,14 +481,11 @@ export function arbeitsvertragDokument(params: {
     `Arbeitsort ist der Haushalt der Arbeitgeberin${agAdresse ? ` an der ${agAdresse}` : ''}.`,
   )
 
+  // Pensum und übliche Einsatzzeit stehen so da, wie sie bei der Putzhilfe erfasst sind.
+  const pensum = [alsSatz(person.pensum), alsSatz(person.einsatzzeiten)].filter(Boolean).join(' ')
   abschnitt(
     'Arbeitszeit',
-    'Die Arbeitnehmerin arbeitet nach Bedarf der Arbeitgeberin. Die Einsätze werden laufend vereinbart: Die ' +
-      'Arbeitgeberin fragt einen Termin an, und die Arbeitnehmerin ist frei, ihn anzunehmen oder abzulehnen. ' +
-      'Mit ihrer Zusage ist der Einsatz vereinbart.',
-    `Als Richtwert ist ein Pensum von ${ohnePunkt(person.pensum)} vorgesehen${
-      ohnePunkt(person.einsatzzeiten) ? `, in der Regel ${ohnePunkt(person.einsatzzeiten)}` : ''
-    }. Ein Anspruch auf eine bestimmte Anzahl Stunden oder Einsätze besteht nicht.`,
+    ...(pensum ? [pensum] : []),
     'Die Arbeitgeberin kann einen vereinbarten Einsatz bis spätestens am Vortag absagen, etwa wegen Abwesenheit ' +
       'oder wenn keine Arbeit anfällt. Für einen rechtzeitig abgesagten Einsatz wird kein Lohn bezahlt. Sagt sie ' +
       'später ab, wird die vereinbarte Zeit bezahlt (Art. 324 OR), es sei denn, die Parteien vereinbaren einen ' +

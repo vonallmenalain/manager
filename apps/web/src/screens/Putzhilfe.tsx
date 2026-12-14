@@ -25,6 +25,7 @@ import {
   STANDARD_EINSATZZEITEN,
   STANDARD_PENSUM,
   STANDARD_TAETIGKEIT,
+  VERTRAGSTEXT_MAX,
   vollerName,
   werteJahrAus,
   type Angestellte,
@@ -1009,7 +1010,14 @@ function PersonDialog({
   const speichern = useSaveAngestellte()
   const loeschen = useDeleteAngestellte()
   const [sicher, setSicher] = useState(false)
-  const ids = { ausweis: useId(), taetigkeit: useId(), probezeit: useId(), notiz: useId() }
+  const ids = {
+    ausweis: useId(),
+    taetigkeit: useId(),
+    pensum: useId(),
+    einsatzzeiten: useId(),
+    probezeit: useId(),
+    notiz: useId(),
+  }
   const abgerechnet = person ? daten.abschluesse.some((a) => a.angestellteId === person.id) : false
 
   const [form, setForm] = useState(() => ({
@@ -1278,16 +1286,34 @@ function PersonDialog({
             className={eingabeKlasse}
           />
         </Beschriftet>
-        <Field
-          label="Pensum (Richtwert)"
-          hint={'Ohne Anspruch auf Stunden. Im Vertrag: „Als Richtwert ist ein Pensum von … vorgesehen".'}
-          {...text('pensum')}
-        />
-        <Field
+        <Beschriftet
+          label="Pensum"
+          hint="Steht wörtlich im Vertrag unter „Arbeitszeit“ – als ganze Sätze."
+          id={ids.pensum}
+        >
+          <textarea
+            id={ids.pensum}
+            rows={3}
+            maxLength={VERTRAGSTEXT_MAX}
+            value={form.pensum}
+            onChange={(event) => setForm({ ...form, pensum: event.target.value })}
+            className={eingabeKlasse}
+          />
+        </Beschriftet>
+        <Beschriftet
           label="Übliche Einsatzzeit (freiwillig)"
-          hint={'Z. B. „am Dienstagmorgen von 9 bis 11 Uhr". Im Vertrag: „…, in der Regel …".'}
-          {...text('einsatzzeiten')}
-        />
+          hint="Folgt im Vertrag direkt nach dem Pensum, z. B. „Die Einsätze finden in der Regel am Dienstagmorgen statt.“"
+          id={ids.einsatzzeiten}
+        >
+          <textarea
+            id={ids.einsatzzeiten}
+            rows={2}
+            maxLength={VERTRAGSTEXT_MAX}
+            value={form.einsatzzeiten}
+            onChange={(event) => setForm({ ...form, einsatzzeiten: event.target.value })}
+            className={eingabeKlasse}
+          />
+        </Beschriftet>
         <Beschriftet label="Probezeit" id={ids.probezeit}>
           <select
             id={ids.probezeit}

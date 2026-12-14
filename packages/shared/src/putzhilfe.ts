@@ -314,13 +314,20 @@ export const STANDARD_TAETIGKEIT =
   'feuchtes Aufnehmen der Böden sowie Reinigen von Küche und Bad. Die Arbeiten werden ' +
   'zu Beginn mündlich festgelegt und können im gegenseitigen Einvernehmen angepasst werden.'
 
-export const STANDARD_PENSUM = '1 bis 2 Stunden pro Woche'
-
 /**
- * Die übliche Einsatzzeit, falls es eine gibt – im Vertrag „…, in der Regel am Dienstagmorgen".
- * Standardmässig leer: Die Einsätze werden laufend vereinbart.
+ * Pensum und übliche Einsatzzeit stehen im Arbeitsvertrag wörtlich als ein
+ * Absatz unter „Arbeitszeit" – ganze Sätze, so wie sie erfasst sind. Der
+ * Vorschlag hält fest, dass das Pensum ein Richtwert ohne Anspruch ist.
  */
+export const STANDARD_PENSUM =
+  'Als Richtwert ist ein Pensum von 1 bis 2 Stunden pro Woche vorgesehen. ' +
+  'Ein Anspruch auf eine bestimmte Anzahl Stunden oder Einsätze besteht nicht.'
+
+/** Standardmässig leer: Die Einsätze werden laufend vereinbart. */
 export const STANDARD_EINSATZZEITEN = ''
+
+/** Die Länge, die Pensum und Einsatzzeit je höchstens haben – ein paar Sätze. */
+export const VERTRAGSTEXT_MAX = 600
 
 const angestellteFelder = z.object({
   vorname: z.string().trim().min(1, 'Bitte den Vornamen eingeben').max(80),
@@ -352,8 +359,8 @@ const angestellteFelder = z.object({
 
   // Für den Arbeitsvertrag
   taetigkeit: z.string().trim().max(1000).default(STANDARD_TAETIGKEIT),
-  pensum: z.string().trim().max(200).default(STANDARD_PENSUM),
-  einsatzzeiten: z.string().trim().max(300).default(STANDARD_EINSATZZEITEN),
+  pensum: z.string().trim().max(VERTRAGSTEXT_MAX).default(STANDARD_PENSUM),
+  einsatzzeiten: z.string().trim().max(VERTRAGSTEXT_MAX).default(STANDARD_EINSATZZEITEN),
   probezeitMonate: z.number().int().min(0).max(3).default(1),
 
   notiz: z.string().trim().max(1000).default(''),
