@@ -1727,7 +1727,7 @@ verschwindet der Stand ebenfalls vom Bildschirm und vom Gerät; die Warteschlang
 und geht nach der Anmeldung zum Server – meldet sich jemand anderes an, wird sie
 verworfen statt unter dessen Namen gesendet (`Auftrag.benutzer`).
 
-**Die App sagt Bescheid, wenn sie sich erneuern kann.** Eine installierte PWA lädt
+**Die App erneuert sich selbst, sobald es passt.** Eine installierte PWA lädt
 ihr Programm aus dem Zwischenspeicher des Service Workers. Kommt ein Deploy, merkt die
 offene App davon nichts – sie läuft mit dem Programm weiter, das beim Start geladen
 wurde. Auch ein Neuladen im Browser half nicht zuverlässig, weil die Seite selbst aus
@@ -1747,11 +1747,20 @@ Jetzt gilt `registerType: 'prompt'`, und die App macht beides selbst
   einen neuen Worker gibt – eine App, die tagelang offen bleibt, erführe es nie.
   Gefragt wird deshalb alle dreissig Minuten und immer dann, wenn die App wieder in
   den Vordergrund kommt.
-* **Fragen statt tauschen.** Liegt eine neue Fassung bereit, wartet sie, und unten
-  erscheint ein Hinweis mit einem Knopf. Ein Austausch mitten im Ausfüllen eines
-  Formulars wäre die schlechtere Überraschung.
+* **Selbst tauschen, aber nicht mittendrin.** Liegt eine neue Fassung bereit, lädt die
+  App sie von selbst – sobald kein Fenster und kein Scanner offen ist, im Feld mit dem
+  Cursor kein angefangener Text steht, nichts gespeichert wird und fünf Sekunden lang
+  niemand den Bildschirm berührt, getippt oder geblättert hat. Liegt die App im
+  Hintergrund, genügt das Erste: Beim nächsten Öffnen steht die neue Fassung schon da.
+  Bis es so weit ist, sagt unten ein Hinweis „Neue Version – lädt von selbst", mit
+  einem Knopf „Jetzt laden" für alle, die nicht warten mögen (`lib/appUpdateRuhe.ts`).
 
-Das Neuladen nach dem Tippen macht die App selbst, statt es dem Anmeldeskript zu
+  Vorher wartete die neue Fassung auf einen Tipp auf „Aktualisieren". Das war gut
+  gemeint – kein Austausch mitten im Formular –, hiess im Alltag aber: Wer den Hinweis
+  übersah oder wegklickte, arbeitete tagelang mit dem alten Programm. Die Bedingungen
+  oben schützen das Formular genauso, ohne den Tipp.
+
+Das Neuladen macht die App selbst, statt es dem Anmeldeskript zu
 überlassen: Dessen eingebaute Fassung hängt an einem Merkmal von workbox, das nur
 gesetzt ist, wenn die Seite beim Anmelden schon von einem Worker bedient wurde. Beim
 allerersten Besuch trifft das nicht zu – der Knopf hätte dort nichts getan.
@@ -2046,7 +2055,7 @@ nichts davon hält den täglichen Gebrauch auf.
 | Steuern je Jahr | **Mehrere Beträge mit Bezeichnung, verrechnet wird ihre Summe** | Bundes- und Staatssteuer kommen als getrennte Rechnungen; ein einziges Feld zwang dazu, sie vorher von Hand zusammenzuzählen |
 | Steuern verrechnen | **Je Steuerjahr – anhaken oder Betrag von Hand** | Die Steuern eines Jahres stehen meist erst im nächsten fest; das Guthaben gehört deshalb dem Steuerjahr und nicht dem Jahr der Zahlung |
 | Zahlung erfassen | **Monate abhaken, Beträge rechnen lassen** | Der Zehnte steht im Einkommen; ein Eingabefeld dafür wäre nur eine Gelegenheit, sich zu vertippen |
-| App-Aktualisierung | **Hinweis mit Knopf statt stillem Tausch** | 'autoUpdate' meldete den Worker nur an; die offene App lief bis zum vollständigen Schliessen mit dem alten Programm weiter |
+| App-Aktualisierung | **Selbst neu laden, sobald Ruhe ist – Hinweis mit Knopf nur noch für „sofort"** | 'autoUpdate' meldete den Worker nur an; die offene App lief bis zum vollständigen Schliessen mit dem alten Programm weiter. Danach wartete die neue Fassung auf einen Tipp, der oft ausblieb; jetzt lädt die App selbst, aber nie bei offenem Fenster, angefangenem Text oder laufendem Speichern |
 | Textebene prüfen | **Lang genug *und* lesbar** | Zweitausend Zeichen aus dem privaten Unicode-Bereich sehen nach Text aus und sind keiner |
 | Jahresexport | **CSV, kein eigenes PDF** | Das Handy druckt jede Ansicht als PDF; eine eigene Erzeugung wäre Aufwand ohne Gewinn |
 | Rechnungen lesen | **Eigener PDF-Leser statt `pdftotext`** | Die Schriften dieser Rechnungen bilden auf den privaten Unicode-Bereich ab; das fertige Werkzeug liefert dafür 2000 Zeichen Buchstabensalat |
