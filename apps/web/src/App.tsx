@@ -12,6 +12,8 @@ import { Finance } from './screens/Finance'
 import { Haus } from './screens/Haus'
 import { Login } from './screens/Login'
 import { Notes } from './screens/Notes'
+import { Putzhilfe } from './screens/Putzhilfe'
+import { PutzhilfeDruck } from './screens/PutzhilfeDruck'
 import { Setup } from './screens/Setup'
 import { Share } from './screens/Share'
 import { ShareMissed } from './screens/ShareMissed'
@@ -33,6 +35,9 @@ export function App() {
     // dieses Präfix geschrieben werden können.
     <BrowserRouter basename={MANAGER_BASENAME}>
       <Routes>
+        {/* Ausserhalb der Hülle: Gedruckt wird nur das Blatt, ohne Kopf- und
+            Navigationsleiste. */}
+        <Route path="putzhilfe/druck" element={<PutzhilfeDruck />} />
         <Route element={<AppShell user={user} />}>
           <Route index element={<Dashboard user={user} />} />
           <Route path="dokumente" element={<Documents />} />
@@ -41,6 +46,7 @@ export function App() {
           <Route path="notizen" element={<Notes />} />
           <Route path="finanzen" element={<Finance />} />
           <Route path="haus" element={<Haus />} />
+          <Route path="putzhilfe" element={<Putzhilfe />} />
           {/* Wo das Android-Teilen-Menü landet. Die Adresse steht in
               shareConstants, weil der Service Worker hierher weiterleitet –
               zwei Schreibweisen liessen das Teilen ins Leere laufen. */}

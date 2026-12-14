@@ -57,6 +57,7 @@ const AUFBEWAHREN = new Set([
   'finanzen',
   'hypothek',
   'haus',
+  'putzhilfe',
 ])
 
 function aufbewahren(query: Query): boolean {

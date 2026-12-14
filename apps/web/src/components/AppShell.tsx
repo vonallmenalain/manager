@@ -2,7 +2,7 @@ import type { PublicUser } from '@manager/shared'
 import { NavLink, Outlet } from 'react-router-dom'
 
 import { ConnectionBanner } from './ConnectionBanner'
-import { BoltIcon, CartIcon, CoinIcon, DocumentIcon, HomeIcon, NoteIcon } from './icons'
+import { BoltIcon, CartIcon, CoinIcon, DocumentIcon, HomeIcon, NoteIcon, SparkleIcon } from './icons'
 import { ProfileMenu } from './ProfileMenu'
 import { UpdateBanner } from './UpdateBanner'
 
@@ -13,6 +13,7 @@ const TABS = [
   { to: '/notizen', label: 'Notizen', Icon: NoteIcon, end: false },
   { to: '/finanzen', label: 'Finanzen', Icon: CoinIcon, end: false },
   { to: '/haus', label: 'Haus', Icon: BoltIcon, end: false },
+  { to: '/putzhilfe', label: 'Putzhilfe', Icon: SparkleIcon, end: false },
 ] as const
 
 export function AppShell({ user }: { user: PublicUser }) {
@@ -43,9 +44,10 @@ export function AppShell({ user }: { user: PublicUser }) {
                 to={to}
                 end={end}
                 className={({ isActive }) =>
-                  // text-[10px] statt 11: Mit sechs Reitern bleibt auf einem
+                  // text-[10px] statt 11: Mit sieben Reitern bleibt auf einem
                   // schmalen Handy sonst kein Platz mehr für „Dokumente".
-                  `flex min-h-14 flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-medium tracking-tight transition ${
+                  // Die Schrift rückt dafür enger zusammen (tracking-tighter).
+                  `flex min-h-14 flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-medium tracking-tighter transition ${
                     isActive
                       ? 'text-brand-700 dark:text-brand-300'
                       : 'text-slate-500 dark:text-slate-400'

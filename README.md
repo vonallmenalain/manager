@@ -1,10 +1,10 @@
 # Manager
 
 Haushalts-Administration als PWA – Dokumente, Pendenzen, Einkaufsliste, Notizen,
-Finanzen (Zehnten / Fastopfer), die Nebenkosten und die Hypothek des Hauses für zwei
-Personen.
+Finanzen (Zehnten / Fastopfer), die Nebenkosten und die Hypothek des Hauses und die
+Lohnabrechnung der Putzhilfe für zwei Personen.
 
-**Stand: Etappe 6 abgeschlossen** – alle geplanten Bereiche sind gebaut.
+**Stand: Etappe 6b abgeschlossen** – alle geplanten Bereiche sind gebaut.
 Dokumente lassen sich teilen, aufnehmen, verwalten und **über ihren Inhalt
 durchsuchen**: Gescannte Rechnungen werden automatisch gelesen. Geteilt wird an
 Manager und DocBase getrennt, und erst danach gewählt, wohin es soll – in die
@@ -35,6 +35,11 @@ Akontorechnungen als provisorisch daneben. Die Sparte **Hypothek** daneben kennt
 Festhypotheken und SARON samt Laufzeit, die bezahlten Zinsen je Quartal mit Prognose und
 die Amortisation der 2. Hypothek in Tranchen – übernommen auf Wunsch aus der eigenen
 Excel-Tabelle.
+Im Reiter **Putzhilfe** ist der Haushalt Arbeitgeber: Man trägt die Stunden ein,
+die App rechnet den Lohn nach dem vereinfachten Verfahren der Ausgleichskasse ab
+(Ferienzuschlag, AHV/IV/EO, ALV, Quellensteuer), legt die Lohnabrechnung als PDF
+beschriftet in die Dokumente, erstellt die Jahresabrechnung samt Lohnmeldung und den
+Arbeitsvertrag nach dem Normalarbeitsvertrag – und erinnert an Meldungen und Fristen.
 **Ohne Verbindung** startet die App mit dem letzten Stand: Einkaufsliste und Notizen
 lassen sich weiter bearbeiten – die Änderungen warten auf dem Gerät und gehen zum Server,
 sobald er wieder antwortet –, alles andere zeigt, was zuletzt geladen war, samt der schon

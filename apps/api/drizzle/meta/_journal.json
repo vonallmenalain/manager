@@ -176,6 +176,13 @@
       "when": 1792499170741,
       "tag": "0024_notiz_reihenfolge_und_rueckgaengig",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1797240229349,
+      "tag": "0025_putzhilfe",
+      "breakpoints": true
     }
   ]
 }

@@ -288,6 +288,23 @@ erDiagram
   Hypothek nimmt ihre Zinsen mit – das Fenster sagt vorher, wie viele es sind
 * `mortgage_amortizations` – die Amortisation, eine Zeile je Tranche, mit Zahltag und dem
   Jahr, für das sie zählt (nicht zwingend das des Zahltags)
+* `putzhilfe_arbeitgeber` – genau eine Zeile (`id = 'haushalt'`): Name, Adresse und
+  Abrechnungsnummer bei der Ausgleichskasse
+* `putzhilfe_angestellte` – je Putzhilfe eine Zeile mit Personalien, AHV-Nummer, Ausweis,
+  IBAN, Ferienwochen, NBU und den Angaben für den Vertrag. Die **Lohnsätze** liegen als
+  JSON darin (gültig ab, Betrag, inkl./zzgl. Ferien) – eine Lohnerhöhung ist ein neuer
+  Eintrag, die alten Monate rechnen weiter mit dem alten Satz. `vertrag_document_id`
+  zeigt auf den zuletzt abgelegten Vertrag (`set null`). Löschen geht nur, solange kein
+  Monat abgeschlossen ist
+* `putzhilfe_saetze` – die Sätze der AKB je Jahr (Schlüssel: Jahr), in Tausendstelprozent
+  und Rappen
+* `putzhilfe_einsaetze` – je Einsatz Datum, Minuten, Art (`arbeit`, `ausfall`, `krank`),
+  Spesen und Bemerkung. `cascade` auf die Person
+* `putzhilfe_abschluesse` – je Person und Monat höchstens ein Abschluss mit der
+  Abrechnung als JSON, der Auszahlung, dem Zahldatum und dem abgelegten PDF (`set null`).
+  Ohne `cascade`: Ein abgerechneter Lohn verschwindet nicht mit einem Klick
+* `putzhilfe_jahre` – je Jahr Datum der Lohnmeldung, Betrag und Zahldatum der AKB-Rechnung
+  und die zuletzt abgelegte Jahresabrechnung
 * `sessions` – angemeldete Geräte
 
 **Dokument-Status:** `pendent` → `erledigt` → `archiviert`. Bewusst nur drei, mit
@@ -1425,6 +1442,91 @@ zweiter Import legte jede Hypothek doppelt an.
 **Export als CSV** wie bei den Rechnungen: die Hypotheken, die Zinsen je Quartal mit
 Prognose und Bezahltem, die Tranchen samt Übertrag und je Jahr Zinsen und Amortisation.
 
+### 6.7 Putzhilfe
+
+Der Haushalt stellt eine Putzhilfe im Stundenlohn an und ist selbst Arbeitgeber: Er
+rechnet den Lohn ab, zieht die Beiträge ab und meldet alles der Ausgleichskasse. Der
+siebte Reiter nimmt ihm dabei das Rechnen und das Erinnern ab – erfasst werden nur die
+Stunden.
+
+**Vereinfachtes Verfahren (VAVplus der AKB).** Angemeldet ist der Haushalt im
+vereinfachten Abrechnungsverfahren nach Art. 2 BGSA bei der Ausgleichskasse des Kantons
+Bern. Sie zieht AHV/IV/EO, ALV, FAK, Verwaltungskosten, die Unfallversicherung (Solida)
+und die Quellensteuer von 5 % in einer einzigen Jahresrechnung ein. Für die Arbeitgeberin
+heisst das: monatlich den Nettolohn auszahlen, bis 30. Januar die Lohnmeldung einreichen
+und die Rechnung innert 30 Tagen bezahlen. Mit der Quellensteuer ist die
+Einkommenssteuer auf diesem Lohn abgegolten. Das Verfahren gilt nur bis zur VAV-Grenze
+(2027: CHF 23 040 je Person und Jahr); darüber meldet die App, dass mit der AKB zu reden
+ist.
+
+**Die Sätze stehen je Jahr in der App, nicht im Code verstreut.** Das Merkblatt der AKB
+„Tarife, Ansätze, Grenzbeträge" für 2027 ist mitgeliefert (`MERKBLATT_SAETZE`). Für ein
+Jahr ohne eigene Sätze rechnet die App mit denen des nächstliegenden Jahres und sagt das
+als Hinweis. Im Dezember kommt jeweils das neue Merkblatt; es wird unter „Sätze"
+nachgetragen. Abgeschlossene Monate behalten die Sätze, mit denen sie gerechnet wurden.
+
+**Gerechnet wird wie die AKB.** `berechneMonat` in `packages/shared/src/putzhilfe.ts`:
+Grundlohn = Stunden × Stundenlohn, dazu die Ferienentschädigung als Zuschlag von
+w / (52 − w) – bei 4 Wochen 8.33 %. Wird der Stundenlohn „inkl. Ferien" vereinbart, teilt
+die App ihn in Grundlohn und Ferienanteil auf, damit die Abrechnung den Ferienlohn
+ausweist, wie es Art. 329d OR für den Stundenlohn verlangt. Abgezogen werden AHV/IV/EO,
+ALV, Quellensteuer und – nur ab 8 Stunden pro Woche – die NBU-Prämie. Jeder Betrag wird
+auf 5 Rappen gerundet. Spesen kommen zur Auszahlung dazu, ohne Beiträge. Daneben steht,
+was die Arbeitgeberin für die AKB-Rechnung beiseitelegen sollte: Arbeitnehmer- und
+Arbeitgeberbeiträge, FAK, Verwaltungskosten nach der Staffel, Berufsunfall und
+Quellensteuer. Weil die AKB das Jahr als Ganzes rechnet, kann ihre Rechnung um ein paar
+Rappen von der Summe der Monate abweichen; die Jahresabrechnung zeigt die Differenz.
+
+**Drei Arten von Einsätzen.** „Gearbeitet", „Abgesagt, bezahlt" (die Arbeitgeberin sagt
+ab und es gibt keinen Ersatztermin – Art. 324 OR) und „Krank, bezahlt". Die
+Lohnfortzahlung bei Krankheit richtet sich nach Art. 324a OR und Art. 31 des NAV
+Hausdienst des Kantons Bern: ab drei Monaten Dauer des Arbeitsverhältnisses, im ersten
+und zweiten Dienstjahr einen Monat lang, danach länger. Eine Krankentaggeldversicherung
+nach Art. 35/36 NAV ist im Vertrag schriftlich wegbedungen; bei einem Pensum von ein bis
+zwei Stunden pro Woche wäre die Prämie grösser als das Risiko.
+
+**Monatsabschluss hält fest, was abgerechnet wurde.** „Abschliessen und ablegen" speichert
+die Abrechnung als unveränderlichen Stand (`putzhilfe_abschluesse.abrechnung`, JSON) und
+legt sie als PDF in die Dokumente – Kategorie „Putzhilfe", Status „erledigt", Betrag =
+Auszahlung, Datum = Monatsende. Einsätze in einem abgeschlossenen Monat lassen sich nicht
+mehr ändern; wer korrigieren muss, öffnet den Monat wieder (das abgelegte PDF bleibt
+liegen) und schliesst ihn neu ab. Danach zeigt das Fenster die Angaben für die
+Überweisung und nimmt das Zahldatum entgegen.
+
+**Jahresabrechnung.** Für jedes Jahr die Löhne nach Monat, die Angaben für den
+Lohnausweis (Formular 11, Ziffern 1, 8, 9, 11 und 12), die Lohnmeldung an die
+Ausgleichskasse und die erwartete Rechnung, aufgeschlüsselt nach Beiträgen. Die
+tatsächliche Rechnung und ihr Zahldatum trägt man nach; die Hinweise erinnern an Meldung
+und Zahlung. Gerechnet wird aus den abgeschlossenen Monaten, offene Monate kommen mit dem
+heutigen Stand dazu.
+
+**Dokumente aus den Stammdaten.** Name, Adresse, Geburtsdatum, AHV-Nummer (mit
+Prüfziffer), Ausweis, IBAN und Lohnsätze stehen bei der Person; Name, Adresse und
+Abrechnungsnummer der AKB bei der Arbeitgeberin. Daraus entstehen drei Dokumente: die
+Lohnabrechnung je Monat, die Jahresabrechnung und der Arbeitsvertrag nach dem NAV Hausdienst
+(zwölf Abschnitte, darunter Ferien, Lohnfortzahlung, der Ausschluss des Krankentaggelds,
+Kündigung und – bei einem ausländischen Ausweis – die Bestätigung der Arbeitsberechtigung
+samt der Pflicht, Änderungen des Aufenthaltsstatus zu melden). Alle drei gibt es als Druckansicht unter
+`/putzhilfe/druck` und als PDF in den Dokumenten. Beides kommt aus demselben Aufbau
+(`packages/shared/src/putzhilfe-dokumente.ts`, Blöcke aus `dokument.ts`): die
+Druckansicht setzt ihn als HTML, der Server mit pdf-lib als A4-PDF
+(`apps/api/src/lib/pdf-dokument.ts`). Das PDF hat ein festes Erstellungsdatum und ist
+deshalb bei gleichem Inhalt Byte für Byte gleich – ein zweites „Ablegen" erkennt die
+Ablage an der Prüfsumme und legt nichts doppelt ab.
+
+**Hinweise statt Checkliste.** Oben im Reiter steht, was als Nächstes zu tun ist, aus den
+Daten abgeleitet (`putzhilfeHinweise`): fehlende Angaben, der Vertrag, der Monat, der
+abzuschliessen oder zu überweisen ist, Lohnmeldung und AKB-Rechnung, ein ablaufender
+Ausweis, ein Stundenlohn unter dem Mindestlohn, fehlende Sätze. Bei Ausweis S und F
+erinnert ein Hinweis daran, die Erwerbstätigkeit vor dem ersten Arbeitstag zu melden
+(EasyGov.swiss), bei Ausweis N daran, dass es eine Bewilligung braucht. Jeder Hinweis führt
+dorthin, wo er erledigt wird. Der wichtigste steht auch auf der Kachel der Startseite,
+zusammen mit den Stunden und dem Lohn des laufenden Monats.
+
+**Was die App nicht macht.** Sie reicht nichts ein: Die Lohnmeldung geht über das Portal
+oder das Formular der AKB, die Meldung bei Ausweis S über EasyGov. Persönliche Angaben
+stehen nur in der Datenbank – nie im Code, in Tests oder in der Dokumentation.
+
 ---
 
 ## 7. OCR-Pipeline
@@ -1905,9 +2007,10 @@ eine funktionierende App auf dem Handy.
 | **5** ✅ | **Finanzen** | Monatserfassung, Steuerabzug, Zehnten-Berechnung, Abrechnungsstand, Fastopfer, CSV-Export | Die Zehnten-Abrechnung ist erledigt statt geschätzt |
 | **6** ✅ | **Haus** | PDF-Import der Rechnungen für Strom, Wasser, Abwasser und Kehricht, Verbrauch und Ø Preis je Sparte, Perioden- und Vorjahresvergleich, Diagramme, Ablage des Belegs in den Dokumenten, CSV-Export | Die Nebenkosten des Hauses stehen nicht mehr in einer Tabelle auf dem Desktop |
 | **6a** ✅ | **Hypothek** | Festhypotheken und SARON mit Laufzeit, Zinsen je Quartal mit Prognose nach 30/360, Ø Zinssatz aus den bezahlten Zinsen, Amortisation der 2. Hypothek in Tranchen, Übernahme aus der eigenen Excel-Tabelle, CSV-Export – dazu bei den Nebenkosten der Jahresverlauf je Monat mit Akonto als provisorisch | Auch die Hypothek steht nicht mehr in einer Tabelle auf dem Desktop |
+| **6b** ✅ | **Putzhilfe** | Stunden erfassen, Lohnabrechnung je Monat nach dem vereinfachten Verfahren der AKB (Ferienzuschlag, AHV/IV/EO, ALV, NBU, Quellensteuer), Abschluss mit PDF in den Dokumenten, Überweisung und Zahldatum, Jahresabrechnung mit Lohnausweis-Angaben und erwarteter AKB-Rechnung, Arbeitsvertrag nach NAV Hausdienst Bern, Hinweise für Meldungen und Fristen | Der Haushalt ist Arbeitgeber, ohne eine Lohnbuchhaltung zu führen |
 | **7** | **Feinschliff** | Push-Erinnerungen für Fälligkeiten, Schweizer QR-Rechnung, ~~Offline-Warteschlange für Änderungen~~ (für Einkauf und Notizen gebaut, siehe 8), Backup-Automatik, Papierkorb | Die App denkt mit |
 
-Etappen 0 bis 6 sind gebaut. Was in Etappe 7 noch aussteht, steht in der Tabelle oben;
+Etappen 0 bis 6b sind gebaut. Was in Etappe 7 noch aussteht, steht in der Tabelle oben;
 nichts davon hält den täglichen Gebrauch auf.
 
 ---
@@ -1954,6 +2057,10 @@ nichts davon hält den täglichen Gebrauch auf.
 | Hypothekarzins | **Bezahltes erfassen, Prognose nach 30/360 daneben** | So rechnen die Banken; bei der Festhypothek stimmt die Prognose auf den Rappen, bei SARON ersetzt sie nie einen bezahlten Betrag |
 | Ausgangslage der Amortisation | **Fest in den Grunddaten, nicht aus den Hypotheken summiert** | Direkt amortisiert würde die Hypothek kleiner, und die Amortisation zählte doppelt |
 | Zinssätze | **Tausendstelprozent statt Basispunkte** | Margen und SARON kommen mit drei Nachkommastellen |
+| Putzhilfe abrechnen | **Vereinfachtes Verfahren (VAVplus), Sätze je Jahr in der App** | Eine Rechnung im Jahr statt vier Stellen; die Sätze wechseln jedes Jahr und gehören in die Daten, nicht in den Code |
+| Lohnabrechnung als PDF | **Auf dem Server erzeugt, nicht vom Handy gedruckt** | Anders als beim Jahresexport soll sie ohne Zutun beschriftet in den Dokumenten liegen; gleicher Inhalt ergibt dieselben Bytes, ein zweites Ablegen fällt als Dublette auf |
+| Abgeschlossener Monat | **Abrechnung als Stand gespeichert, Einsätze gesperrt** | Was ausbezahlt und abgelegt ist, darf sich nicht still ändern, wenn später Sätze oder Stammdaten nachgeführt werden |
+| Krankentaggeld | **Im Vertrag wegbedungen, Lohnfortzahlung nach OR/NAV** | Bei 1–2 Stunden pro Woche geht es um wenige hundert Franken; die Versicherung kostete mehr als das Risiko |
 | Alte Installationen | **Worker an der Wurzel nimmt `/share-target` an** | Das Teilen-Ziel steht fest im installierten Paket; ohne ihn endete das Teilen aus einem alten Manager auf der Startseite |
 
 ## 14. Noch offen

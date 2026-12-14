@@ -1,4 +1,12 @@
-import { formatAmount, monthListLabel, type PublicUser } from '@manager/shared'
+import {
+  formatAmount,
+  formatStunden,
+  monthListLabel,
+  monthName,
+  putzhilfeHinweise,
+  werteJahrAus,
+  type PublicUser,
+} from '@manager/shared'
 import { useQuery } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
@@ -8,8 +16,10 @@ import { Modal, ModalCloseButton } from '../components/Modal'
 import { api } from '../lib/api'
 import { useDocuments } from '../lib/documents'
 import { useLocalOrder, useLocalSetting } from '../lib/einstellungen'
+import { heuteIso } from '../lib/datum'
 import { useNotes, useShoppingList } from '../lib/household'
 import { NOTIZ_REIHENFOLGEN, sortiereNotizen, type NotizReihenfolge } from '../lib/notizReihenfolge'
+import { usePutzhilfe } from '../lib/putzhilfe'
 
 /**
  * Der Startbildschirm ist eine Übersicht, kein Arbeitsplatz.
@@ -22,7 +32,7 @@ import { NOTIZ_REIHENFOLGEN, sortiereNotizen, type NotizReihenfolge } from '../l
  * sich – hinter dem Stift beim Gruss. Was den einen morgens interessiert
  * (Einkaufsliste), ist für den anderen nur Rauschen.
  */
-const KACHELN = ['dokumente', 'zehnter', 'einkauf', 'notizen'] as const
+const KACHELN = ['dokumente', 'zehnter', 'einkauf', 'notizen', 'putzhilfe'] as const
 type KachelId = (typeof KACHELN)[number]
 
 const KACHEL_LABELS: Record<KachelId, string> = {
@@ -30,6 +40,7 @@ const KACHEL_LABELS: Record<KachelId, string> = {
   zehnter: 'Zehnter',
   einkauf: 'Einkaufsliste',
   notizen: 'Angeheftete Notizen',
+  putzhilfe: 'Putzhilfe',
 }
 
 const STANDARD: readonly { id: KachelId; sichtbar: boolean }[] = [
@@ -37,6 +48,7 @@ const STANDARD: readonly { id: KachelId; sichtbar: boolean }[] = [
   { id: 'zehnter', sichtbar: true },
   { id: 'einkauf', sichtbar: true },
   { id: 'notizen', sichtbar: true },
+  { id: 'putzhilfe', sichtbar: true },
 ]
 
 export function Dashboard({ user }: { user: PublicUser }) {
@@ -79,6 +91,7 @@ function Kachelinhalt({ id }: { id: KachelId }) {
   if (id === 'dokumente') return <DocumentsCard />
   if (id === 'zehnter') return <TithingCard />
   if (id === 'einkauf') return <ShoppingCard />
+  if (id === 'putzhilfe') return <PutzhilfeCard />
   return <NotesCard />
 }
 
@@ -228,6 +241,55 @@ function TithingCard() {
           </p>
         </>
       )}
+    </Kachel>
+  )
+}
+
+/**
+ * Die Stunden des laufenden Monats und das Dringendste, was bei der
+ * Putzhilfe ansteht – etwa der Lohn, der bis Ende Monat überwiesen sein muss.
+ */
+function PutzhilfeCard() {
+  const putzhilfe = usePutzhilfe()
+  if (putzhilfe.isLoading) return <Ladeplatz />
+  const daten = putzhilfe.data
+  if (!daten) return null
+
+  const heute = heuteIso()
+  const person = daten.angestellte.find((p) => !p.austritt || p.austritt >= heute)
+  if (!daten.arbeitgeber || !person) {
+    return (
+      <Kachel titel="Putzhilfe" to="/putzhilfe">
+        <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+          Noch nicht eingerichtet – Arbeitgeberin und Putzhilfe erfassen.
+        </p>
+      </Kachel>
+    )
+  }
+
+  const year = Number(heute.slice(0, 4))
+  const month = Number(heute.slice(5, 7))
+  const monat = werteJahrAus({
+    year,
+    person,
+    einsaetze: daten.einsaetze,
+    abschluesse: daten.abschluesse,
+    saetze: daten.saetze,
+  }).monate[month - 1]
+  const dringend = putzhilfeHinweise(daten, heute).find((hinweis) => hinweis.ton === 'wichtig')
+
+  return (
+    <Kachel titel="Putzhilfe" to="/putzhilfe">
+      <p className="mt-1 text-2xl font-bold tabular-nums">
+        {formatStunden(monat?.abrechnung?.minuten ?? 0)} Std.
+      </p>
+      <p className="text-sm text-slate-500 dark:text-slate-400">
+        im {monthName(month)}
+        {monat?.abrechnung ? ` · Lohn CHF ${formatAmount(monat.abrechnung.auszahlungCents)}` : ''}
+      </p>
+      {dringend ? (
+        <p className="mt-2 text-sm text-amber-800 dark:text-amber-300">{dringend.text}</p>
+      ) : null}
     </Kachel>
   )
 }
