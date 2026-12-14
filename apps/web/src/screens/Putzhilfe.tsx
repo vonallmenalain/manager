@@ -14,6 +14,7 @@ import {
   lohnsatzAm,
   lohnZeilen,
   monthName,
+  naechstesJahr,
   parseAmountToCents,
   parseSatz,
   parseStunden,
@@ -104,12 +105,18 @@ export function Putzhilfe() {
   const heute = heuteIso()
   const [fenster, setFenster] = useState<Fenster>(null)
   const [gewaehlt, setGewaehlt] = useState<string | null>(null)
-  const [jahr, setJahr] = useState(() => Number(heute.slice(0, 4)))
+  const [wunschJahr, setJahr] = useState(() => Number(heute.slice(0, 4)))
 
   const daten = query.data
   const person = daten
     ? (daten.angestellte.find((p) => p.id === gewaehlt) ?? standardPerson(daten.angestellte, heute))
     : null
+  const jahre = useMemo(
+    () => (daten && person ? putzhilfeJahre(daten, person.id, heute) : []),
+    [daten, person, heute],
+  )
+  // Vor dem Eintritt gibt es das laufende Jahr nicht – dann das erste Arbeitsjahr.
+  const jahr = naechstesJahr(jahre, wunschJahr)
 
   const hinweise = useMemo(() => (daten ? putzhilfeHinweise(daten, heute) : []), [daten, heute])
   const auswertung = useMemo(
@@ -141,8 +148,6 @@ export function Putzhilfe() {
       </div>
     )
   }
-
-  const jahre = person ? putzhilfeJahre(daten, person.id, heute) : [jahr]
 
   const oeffneZiel = (ziel: Hinweis['ziel']) => {
     switch (ziel.art) {
@@ -445,7 +450,9 @@ function ArtWahl({ value, onChange }: { value: EinsatzArt; onChange: (art: Einsa
 
 const ART_ERKLAERUNG: Record<EinsatzArt, string> = {
   arbeit: '',
-  ausfall: 'Abgesagt von uns: Die vereinbarte Zeit ist trotzdem geschuldet (Art. 324 OR).',
+  ausfall:
+    'Von uns erst am Einsatztag abgesagt: Die vereinbarte Zeit ist geschuldet (Art. 324 OR). ' +
+    'Bis zum Vortag abgesagte Einsätze nicht eintragen.',
   krank: 'Krank gemeldet: Lohnfortzahlung nach NAV Hausdienst – die ausgefallene Zeit erfassen.',
 }
 
@@ -464,7 +471,8 @@ function SchnellErfassung({
   onErfasst: (datum: string) => void
 }) {
   const speichern = useSaveEinsatz()
-  const [datum, setDatum] = useState(heute)
+  // Vor dem ersten Arbeitstag wäre „heute" ein Datum, an dem sie noch gar nicht angestellt ist.
+  const [datum, setDatum] = useState(() => (heute < person.eintritt ? person.eintritt : heute))
   const [stunden, setStunden] = useState('')
   const [art, setArt] = useState<EinsatzArt>('arbeit')
   const [mehr, setMehr] = useState(false)
@@ -1283,10 +1291,14 @@ function PersonDialog({
             className={eingabeKlasse}
           />
         </Beschriftet>
-        <Field label="Pensum" {...text('pensum')} />
         <Field
-          label="Einsatzzeiten"
-          hint={'Im Vertrag steht: „Die Einsätze werden …" und dann dieser Text.'}
+          label="Pensum (Richtwert)"
+          hint={'Ohne Anspruch auf Stunden. Im Vertrag: „Als Richtwert ist ein Pensum von … vorgesehen".'}
+          {...text('pensum')}
+        />
+        <Field
+          label="Übliche Einsatzzeit (freiwillig)"
+          hint={'Z. B. „am Dienstagmorgen von 9 bis 11 Uhr". Im Vertrag: „…, in der Regel …".'}
           {...text('einsatzzeiten')}
         />
         <Beschriftet label="Probezeit" id={ids.probezeit}>

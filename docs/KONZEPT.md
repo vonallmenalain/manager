@@ -1477,13 +1477,29 @@ Arbeitgeberbeiträge, FAK, Verwaltungskosten nach der Staffel, Berufsunfall und
 Quellensteuer. Weil die AKB das Jahr als Ganzes rechnet, kann ihre Rechnung um ein paar
 Rappen von der Summe der Monate abweichen; die Jahresabrechnung zeigt die Differenz.
 
+**Einsätze nach Bedarf.** Der Vertrag regelt eine Anstellung ohne feste Stunden
+(„unechte Arbeit auf Abruf"): Die Arbeitgeberin fragt Termine an, die Putzhilfe darf jede
+Anfrage ablehnen, das Pensum im Vertrag ist ein Richtwert ohne Anspruch. Darum ist weder
+Bereitschaft noch ein Mindestpensum geschuldet. Einen zugesagten Termin kann die
+Arbeitgeberin bis zum Vortag ohne Lohnfolge absagen; sagt sie erst am Einsatztag ab, gerät
+sie in Annahmeverzug, und die Zeit ist nach Art. 324 OR geschuldet – das lässt sich nach
+Art. 362 OR nicht zum Nachteil der Arbeitnehmerin wegbedingen.
+
 **Drei Arten von Einsätzen.** „Gearbeitet", „Abgesagt, bezahlt" (die Arbeitgeberin sagt
-ab und es gibt keinen Ersatztermin – Art. 324 OR) und „Krank, bezahlt". Die
+erst am Einsatztag ab und es gibt keinen Ersatztermin – Art. 324 OR; rechtzeitig
+abgesagte Einsätze werden gar nicht eingetragen) und „Krank, bezahlt". Die
 Lohnfortzahlung bei Krankheit richtet sich nach Art. 324a OR und Art. 31 des NAV
 Hausdienst des Kantons Bern: ab drei Monaten Dauer des Arbeitsverhältnisses, im ersten
-und zweiten Dienstjahr einen Monat lang, danach länger. Eine Krankentaggeldversicherung
-nach Art. 35/36 NAV ist im Vertrag schriftlich wegbedungen; bei einem Pensum von ein bis
-zwei Stunden pro Woche wäre die Prämie grösser als das Risiko.
+und zweiten Dienstjahr einen Monat lang, danach länger. Auf eine Krankentaggeldversicherung
+nach Art. 35/36 NAV verzichten die Parteien im Vertrag schriftlich, auf Wunsch der
+Arbeitnehmerin und im gegenseitigen Einverständnis; sie nimmt zur Kenntnis, dass nach der
+Lohnfortzahlung kein Lohnersatz folgt. Bei einem Pensum von ein bis zwei Stunden pro Woche
+wäre die Prämie grösser als das Risiko.
+
+**Jahre erst ab dem Eintritt.** Die Übersicht führt das Jahr des Eintritts, jedes Jahr mit
+Einsätzen und das laufende, solange die Putzhilfe angestellt ist. Wer im Dezember für eine
+Anstellung ab Januar einrichtet, sieht deshalb gleich das erste Arbeitsjahr, und das Datum
+beim Erfassen steht bis dahin auf dem Eintritt.
 
 **Monatsabschluss hält fest, was abgerechnet wurde.** „Abschliessen und ablegen" speichert
 die Abrechnung als unveränderlichen Stand (`putzhilfe_abschluesse.abrechnung`, JSON) und

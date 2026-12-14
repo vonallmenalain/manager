@@ -426,6 +426,11 @@ export function arbeitsvertragTitel(person: Pick<Angestellte, 'vorname' | 'nachn
  *
  * Die Kündigungsfristen folgen dem NAV (Art. 10), nicht dem OR.
  */
+/** Freitext aus den Stammdaten ohne Schlusspunkt, damit er mitten im Satz stehen kann. */
+function ohnePunkt(text: string): string {
+  return text.trim().replace(/[.\s]+$/, '')
+}
+
 export function arbeitsvertragDokument(params: {
   arbeitgeber: Arbeitgeber
   person: Angestellte
@@ -464,10 +469,10 @@ export function arbeitsvertragDokument(params: {
     { typ: 'titel', text: 'Arbeitsvertrag', unter: 'für Hausangestellte im Stundenlohn' },
     { typ: 'absatz', text: 'zwischen' },
     { typ: 'absatz', stil: 'stark', text: `${ag.name}${agAdresse ? `, ${agAdresse}` : ''}` },
-    { typ: 'absatz', text: '– nachfolgend Arbeitgeberin –' },
+    { typ: 'absatz', text: '– nachfolgend Arbeitgeberin genannt –' },
     { typ: 'absatz', text: 'und' },
     { typ: 'absatz', stil: 'stark', text: `${name}${anAngaben ? `, ${anAngaben}` : ''}` },
-    { typ: 'absatz', text: '– nachfolgend Arbeitnehmerin –' },
+    { typ: 'absatz', text: '– nachfolgend Arbeitnehmerin genannt –' },
   )
 
   abschnitt(
@@ -483,13 +488,19 @@ export function arbeitsvertragDokument(params: {
 
   abschnitt(
     'Arbeitszeit',
-    `Das Arbeitspensum beträgt ${person.pensum}. Die Einsätze werden ${person.einsatzzeiten}.`,
-    'Kann ein vereinbarter Einsatz nicht stattfinden, legen die Parteien gemeinsam einen Ersatztermin fest. ' +
-      'Sagt die Arbeitgeberin einen vereinbarten Einsatz ab und kommt kein Ersatztermin zustande, wird die ' +
-      'vereinbarte Zeit trotzdem bezahlt (Art. 324 OR). Fällt ein Einsatz auf einen öffentlichen Feiertag, ' +
-      'wird ein Ersatztermin vereinbart.',
+    'Die Arbeitnehmerin arbeitet nach Bedarf der Arbeitgeberin. Die Einsätze werden laufend vereinbart: Die ' +
+      'Arbeitgeberin fragt einen Termin an, und die Arbeitnehmerin ist frei, ihn anzunehmen oder abzulehnen. ' +
+      'Mit ihrer Zusage ist der Einsatz vereinbart.',
+    `Als Richtwert ist ein Pensum von ${ohnePunkt(person.pensum)} vorgesehen${
+      ohnePunkt(person.einsatzzeiten) ? `, in der Regel ${ohnePunkt(person.einsatzzeiten)}` : ''
+    }. Ein Anspruch auf eine bestimmte Anzahl Stunden oder Einsätze besteht nicht.`,
+    'Die Arbeitgeberin kann einen vereinbarten Einsatz bis spätestens am Vortag absagen, etwa wegen Abwesenheit ' +
+      'oder wenn keine Arbeit anfällt. Für einen rechtzeitig abgesagten Einsatz wird kein Lohn bezahlt. Sagt sie ' +
+      'später ab, wird die vereinbarte Zeit bezahlt (Art. 324 OR), es sei denn, die Parteien vereinbaren einen ' +
+      'Ersatztermin. Kann die Arbeitnehmerin einen zugesagten Einsatz nicht wahrnehmen, meldet sie dies so früh ' +
+      'wie möglich.',
     'Die Arbeitgeberin hält die geleisteten Stunden fest. Die Arbeitnehmerin erhält mit jeder Lohnabrechnung ' +
-      'eine Aufstellung ihrer Einsätze und kann die Aufzeichnungen jederzeit einsehen.',
+      'eine Aufstellung ihrer Einsätze.',
   )
 
   abschnitt(
@@ -551,8 +562,10 @@ export function arbeitsvertragDokument(params: {
       'oder Schwangerschaft, richtet sich die Lohnfortzahlung nach Art. 31 und 32 des Normalarbeitsvertrags für ' +
       'den Hausdienst des Kantons Bern (NAV Hausdienst). Massgebend ist der durchschnittliche Lohn der letzten ' +
       'zwölf Monate, bei kürzerer Dauer der bisherigen Monate.',
-    'Die Pflicht zum Abschluss einer Krankentaggeldversicherung nach Art. 35 Abs. 3 Bst. b und Art. 36 ' +
-      'NAV Hausdienst wird ausdrücklich wegbedungen.',
+    'Auf Wunsch der Arbeitnehmerin und im gegenseitigen Einverständnis verzichten die Parteien auf eine ' +
+      'Krankentaggeldversicherung. Die Pflicht zu deren Abschluss nach Art. 35 Abs. 3 Bst. b und Art. 36 ' +
+      'NAV Hausdienst wird ausdrücklich wegbedungen. Die Arbeitnehmerin nimmt zur Kenntnis, dass sie bei ' +
+      'längerer Krankheit nach Ablauf der Lohnfortzahlung keinen Lohnersatz erhält.',
     'Eine Arbeitsunfähigkeit meldet die Arbeitnehmerin sofort. Dauert sie länger als drei Arbeitstage, legt ' +
       'sie ein Arztzeugnis vor. Soweit sie obligatorisch gegen die Folgen der Verhinderung versichert ist, ' +
       'etwa bei Unfall oder Mutterschaft, gilt Art. 324b OR; die Mutterschaftsentschädigung richtet sich nach ' +
