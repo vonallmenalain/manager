@@ -4,5 +4,14 @@
     "Jeder Eintrag braucht eine Begründung, warum er auf diese App nicht zutrifft,",
     "und ein Datum für die nächste Überprüfung. Alles andere lässt die CI scheitern."
   ],
-  "exceptions": []
+  "exceptions": [
+    {
+      "id": "GHSA-mrhx-c7xc-m3w5",
+      "package": "zod",
+      "title": "Zod can exhaust memory while validating oversized constrained collections",
+      "severity": "high",
+      "reason": "Behoben erst in zod 4.6.6, einem Major-Update, das alle Schemas der App berührt und eigens umgestellt wird. Ob 3.x überhaupt betroffen ist, lässt die Meldung offen (sie beschreibt $ZodArray aus zod 4); angenommen wird ja. Ausnutzbar ist es hier nur eingeschränkt: Arrays nehmen ausschliesslich Routen hinter der Anmeldung entgegen (also die zwei Personen des Haushalts), Login und Ersteinrichtung haben keine; jeder Request ist auf 1 MiB begrenzt (bodyLimit in app.ts), und die meisten Schemas begrenzen ihre Arrays zusätzlich mit .max(). Schlimmstenfalls startet der Container nach einem Absturz neu.",
+      "reviewAfter": "2027-01-31"
+    }
+  ]
 }

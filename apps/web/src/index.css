@@ -213,3 +213,20 @@
     padding-top: env(safe-area-inset-top, 0px);
   }
 }
+
+/*
+ * Drucken: nur das Blatt der Druckansicht (Lohnabrechnung, Vertrag), auf A4,
+ * schwarz auf weiss – auch wenn das Gerät gerade im dunklen Modus ist.
+ */
+@media print {
+  @page {
+    size: A4;
+    margin: 16mm 16mm 18mm 18mm;
+  }
+
+  html,
+  body {
+    background: white !important;
+    color: black !important;
+  }
+}

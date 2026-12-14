@@ -155,3 +155,24 @@ export function DownloadIcon({ className = '' }: IconProps) {
     </svg>
   )
 }
+
+/** Funkeln – sauber gemacht. Für den Bereich Putzhilfe. */
+export function SparkleIcon({ className = '' }: IconProps) {
+  return (
+    <svg className={`${base} ${className}`} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M10 6.5c.6 3.4 2.3 5.1 5.7 5.7-3.4.6-5.1 2.3-5.7 5.7-.6-3.4-2.3-5.1-5.7-5.7 3.4-.6 5.1-2.3 5.7-5.7Z"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M17.5 3c.3 1.5 1 2.2 2.5 2.5-1.5.3-2.2 1-2.5 2.5-.3-1.5-1-2.2-2.5-2.5 1.5-.3 2.2-1 2.5-2.5ZM17.5 15.5v4M15.5 17.5h4"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}

@@ -44,6 +44,15 @@ import type {
   UpsertNoteInput,
   UtilityBill,
   YearFigures,
+  AbschlussInput,
+  AngestellteInput,
+  Arbeitgeber,
+  BezahltInput,
+  EinsatzInput,
+  JahrInput,
+  PutzhilfeAblage,
+  PutzhilfeDaten,
+  SaetzeInput,
 } from '@manager/shared'
 
 import { meldungUnlesbar, unlesbareDatei } from './einlesen'
@@ -565,6 +574,83 @@ export const api = {
     request<HypothekDaten>('/api/haus/hypothek/uebernehmen', {
       method: 'POST',
       body: JSON.stringify(daten),
+    }),
+
+  getPutzhilfe: () => request<PutzhilfeDaten>('/api/putzhilfe'),
+
+  savePutzhilfeArbeitgeber: (arbeitgeber: Arbeitgeber) =>
+    request<PutzhilfeDaten>('/api/putzhilfe/arbeitgeber', {
+      method: 'PUT',
+      body: JSON.stringify(arbeitgeber),
+    }),
+
+  addPutzhilfeAngestellte: (input: AngestellteInput) =>
+    request<PutzhilfeDaten>('/api/putzhilfe/angestellte', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+
+  updatePutzhilfeAngestellte: (id: string, input: AngestellteInput) =>
+    request<PutzhilfeDaten>(`/api/putzhilfe/angestellte/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(input),
+    }),
+
+  deletePutzhilfeAngestellte: (id: string) =>
+    request<PutzhilfeDaten>(`/api/putzhilfe/angestellte/${id}`, { method: 'DELETE' }),
+
+  ablegePutzhilfeVertrag: (id: string) =>
+    request<PutzhilfeAblage>(`/api/putzhilfe/angestellte/${id}/vertrag`, { method: 'POST' }),
+
+  savePutzhilfeSaetze: (year: number, saetze: SaetzeInput) =>
+    request<PutzhilfeDaten>(`/api/putzhilfe/saetze/${year}`, {
+      method: 'PUT',
+      body: JSON.stringify(saetze),
+    }),
+
+  deletePutzhilfeSaetze: (year: number) =>
+    request<PutzhilfeDaten>(`/api/putzhilfe/saetze/${year}`, { method: 'DELETE' }),
+
+  addPutzhilfeEinsatz: (input: EinsatzInput) =>
+    request<PutzhilfeDaten>('/api/putzhilfe/einsaetze', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+
+  updatePutzhilfeEinsatz: (id: string, input: EinsatzInput) =>
+    request<PutzhilfeDaten>(`/api/putzhilfe/einsaetze/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(input),
+    }),
+
+  deletePutzhilfeEinsatz: (id: string) =>
+    request<PutzhilfeDaten>(`/api/putzhilfe/einsaetze/${id}`, { method: 'DELETE' }),
+
+  schliessePutzhilfeMonat: (input: AbschlussInput) =>
+    request<PutzhilfeAblage>('/api/putzhilfe/abschluesse', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+
+  oeffnePutzhilfeMonat: (id: string) =>
+    request<PutzhilfeDaten>(`/api/putzhilfe/abschluesse/${id}`, { method: 'DELETE' }),
+
+  savePutzhilfeBezahlt: (id: string, input: BezahltInput) =>
+    request<PutzhilfeDaten>(`/api/putzhilfe/abschluesse/${id}/bezahlt`, {
+      method: 'PUT',
+      body: JSON.stringify(input),
+    }),
+
+  savePutzhilfeJahr: (year: number, input: JahrInput) =>
+    request<PutzhilfeDaten>(`/api/putzhilfe/jahre/${year}`, {
+      method: 'PUT',
+      body: JSON.stringify(input),
+    }),
+
+  ablegePutzhilfeJahr: (year: number, angestellteId: string) =>
+    request<PutzhilfeAblage>(`/api/putzhilfe/jahre/${year}/abrechnung`, {
+      method: 'POST',
+      body: JSON.stringify({ angestellteId }),
     }),
 }
 

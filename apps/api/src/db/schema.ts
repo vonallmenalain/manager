@@ -731,3 +731,177 @@ export const mortgageAmortizations = sqliteTable(
 )
 
 export type MortgageAmortizationRow = typeof mortgageAmortizations.$inferSelect
+
+// --------------------------------------------------------------- Putzhilfe
+
+/**
+ * Die Arbeitgeberin der Putzhilfe – genau eine Zeile, `id` ist immer
+ * 'haushalt'. Ihre Angaben stehen auf jeder Lohnabrechnung und im Vertrag.
+ */
+export const putzhilfeArbeitgeber = sqliteTable('putzhilfe_arbeitgeber', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  strasse: text('strasse').notNull().default(''),
+  plzOrt: text('plz_ort').notNull().default(''),
+  telefon: text('telefon').notNull().default(''),
+  email: text('email').notNull().default(''),
+  /** Abrechnungsnummer bei der Ausgleichskasse des Kantons Bern. */
+  abrechnungsnummer: text('abrechnungsnummer').notNull().default(''),
+  updatedBy: text('updated_by').references(() => users.id, { onDelete: 'set null' }),
+  updatedAt: text('updated_at').notNull().default(now),
+})
+
+export type PutzhilfeArbeitgeberRow = typeof putzhilfeArbeitgeber.$inferSelect
+
+/**
+ * Die Angestellten – in der Regel eine Person. Wer geht, bekommt ein
+ * Austrittsdatum und bleibt stehen: An ihr hängen die Abrechnungen.
+ */
+export const putzhilfeAngestellte = sqliteTable('putzhilfe_angestellte', {
+  id: text('id').primaryKey(),
+  vorname: text('vorname').notNull(),
+  nachname: text('nachname').notNull(),
+  strasse: text('strasse').notNull().default(''),
+  plzOrt: text('plz_ort').notNull().default(''),
+  geburtsdatum: text('geburtsdatum'),
+  /** Nur die 13 Ziffern; formatiert wird beim Anzeigen. */
+  ahvNummer: text('ahv_nummer').notNull().default(''),
+  nationalitaet: text('nationalitaet').notNull().default(''),
+  ausweis: text('ausweis').notNull().default('CH'),
+  ausweisGueltigBis: text('ausweis_gueltig_bis'),
+  bewilligungGemeldetAm: text('bewilligung_gemeldet_am'),
+  /** Ohne Leerzeichen, in Grossbuchstaben. */
+  iban: text('iban').notNull().default(''),
+  telefon: text('telefon').notNull().default(''),
+  email: text('email').notNull().default(''),
+  eintritt: text('eintritt').notNull(),
+  austritt: text('austritt'),
+  ferienWochen: integer('ferien_wochen').notNull().default(4),
+  nbuPflichtig: integer('nbu_pflichtig', { mode: 'boolean' }).notNull().default(false),
+  /**
+   * Die Stundenlöhne mit ihrem Gültigkeitsbeginn, als JSON. Eine Handvoll
+   * Einträge über die Jahre, die nur zusammen mit der Person gelesen werden.
+   */
+  lohnsaetze: text('lohnsaetze').notNull().default('[]'),
+  taetigkeit: text('taetigkeit').notNull().default(''),
+  pensum: text('pensum').notNull().default(''),
+  einsatzzeiten: text('einsatzzeiten').notNull().default(''),
+  probezeitMonate: integer('probezeit_monate').notNull().default(1),
+  notiz: text('notiz').notNull().default(''),
+  /**
+   * Der zuletzt abgelegte Arbeitsvertrag. `set null`: Wer ihn in der Ablage
+   * löscht, verliert den Verweis, nicht die Person.
+   */
+  vertragDocumentId: text('vertrag_document_id').references(() => documents.id, {
+    onDelete: 'set null',
+  }),
+  createdBy: text('created_by')
+    .notNull()
+    .references(() => users.id),
+  createdAt: text('created_at').notNull().default(now),
+  updatedAt: text('updated_at').notNull().default(now),
+})
+
+export type PutzhilfeAngestellteRow = typeof putzhilfeAngestellte.$inferSelect
+
+/**
+ * Die Sätze eines Jahres, wo sie von denen des Merkblatts abweichen oder ein
+ * neues Jahr beginnt. Alle in Tausendstelprozent, die VAV-Grenze in Rappen.
+ */
+export const putzhilfeSaetze = sqliteTable('putzhilfe_saetze', {
+  year: integer('year').primaryKey(),
+  ahvAn: integer('ahv_an').notNull(),
+  ahvAg: integer('ahv_ag').notNull(),
+  alvAn: integer('alv_an').notNull(),
+  alvAg: integer('alv_ag').notNull(),
+  fakAg: integer('fak_ag').notNull(),
+  bu: integer('bu').notNull(),
+  nbu: integer('nbu').notNull(),
+  quellensteuer: integer('quellensteuer').notNull(),
+  vavGrenzeCents: integer('vav_grenze_cents').notNull(),
+  updatedBy: text('updated_by').references(() => users.id, { onDelete: 'set null' }),
+  updatedAt: text('updated_at').notNull().default(now),
+})
+
+export type PutzhilfeSaetzeRow = typeof putzhilfeSaetze.$inferSelect
+
+/**
+ * Die Einsätze: ein Tag, eine Dauer. Gerechnet wird alles andere.
+ *
+ * `cascade`: Eine Person lässt sich nur löschen, solange kein Monat
+ * abgeschlossen ist – ihre Einsätze gehen dann mit.
+ */
+export const putzhilfeEinsaetze = sqliteTable(
+  'putzhilfe_einsaetze',
+  {
+    id: text('id').primaryKey(),
+    angestellteId: text('angestellte_id')
+      .notNull()
+      .references(() => putzhilfeAngestellte.id, { onDelete: 'cascade' }),
+    datum: text('datum').notNull(),
+    minuten: integer('minuten').notNull(),
+    /** 'arbeit', 'ausfall' (abgesagt, bezahlt) oder 'krank'. */
+    art: text('art').notNull().default('arbeit'),
+    spesenCents: integer('spesen_cents').notNull().default(0),
+    notiz: text('notiz').notNull().default(''),
+    createdBy: text('created_by')
+      .notNull()
+      .references(() => users.id),
+    createdAt: text('created_at').notNull().default(now),
+    updatedAt: text('updated_at').notNull().default(now),
+  },
+  (table) => [index('putzhilfe_einsaetze_datum_idx').on(table.angestellteId, table.datum)],
+)
+
+export type PutzhilfeEinsatzRow = typeof putzhilfeEinsaetze.$inferSelect
+
+/**
+ * Die abgeschlossenen Monate. Jede Zeile hält die Abrechnung fest, wie sie
+ * am Tag des Abschlusses war – samt Arbeitgeberin und Person, als JSON. Eine
+ * spätere Änderung an Sätzen, Adresse oder Einsätzen ändert keinen Lohn, der
+ * schon überwiesen ist.
+ *
+ * Ohne `cascade` an der Person: Eine abgerechnete Anstellung verschwindet
+ * nicht mit einem Klick.
+ */
+export const putzhilfeAbschluesse = sqliteTable(
+  'putzhilfe_abschluesse',
+  {
+    id: text('id').primaryKey(),
+    angestellteId: text('angestellte_id')
+      .notNull()
+      .references(() => putzhilfeAngestellte.id),
+    year: integer('year').notNull(),
+    month: integer('month').notNull(),
+    abrechnung: text('abrechnung').notNull(),
+    arbeitgeber: text('arbeitgeber').notNull(),
+    person: text('person').notNull(),
+    auszahlungCents: integer('auszahlung_cents').notNull(),
+    bezahltAm: text('bezahlt_am'),
+    /** Die abgelegte Lohnabrechnung als PDF. */
+    documentId: text('document_id').references(() => documents.id, { onDelete: 'set null' }),
+    createdBy: text('created_by')
+      .notNull()
+      .references(() => users.id),
+    createdAt: text('created_at').notNull().default(now),
+  },
+  (table) => [
+    uniqueIndex('putzhilfe_abschluesse_monat_idx').on(table.angestellteId, table.year, table.month),
+  ],
+)
+
+export type PutzhilfeAbschlussRow = typeof putzhilfeAbschluesse.$inferSelect
+
+/** Was je Jahr mit der Ausgleichskasse abgerechnet ist: Lohnmeldung und Rechnung. */
+export const putzhilfeJahre = sqliteTable('putzhilfe_jahre', {
+  year: integer('year').primaryKey(),
+  gemeldetAm: text('gemeldet_am'),
+  rechnungCents: integer('rechnung_cents'),
+  rechnungBezahltAm: text('rechnung_bezahlt_am'),
+  /** Die zuletzt abgelegte Jahresabrechnung. */
+  documentId: text('document_id').references(() => documents.id, { onDelete: 'set null' }),
+  updatedBy: text('updated_by').references(() => users.id, { onDelete: 'set null' }),
+  updatedAt: text('updated_at').notNull().default(now),
+})
+
+export type PutzhilfeJahrRow = typeof putzhilfeJahre.$inferSelect
