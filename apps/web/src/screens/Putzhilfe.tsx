@@ -5,6 +5,7 @@ import {
   ausweisPflicht,
   EINSATZ_ART_LABELS,
   EINSATZ_ARTEN,
+  ferienMillipercent,
   formatAhvNummer,
   formatAmount,
   formatDate,
@@ -758,7 +759,7 @@ function Stammdaten({
           <Zeile label="Ausweis" value={AUSWEIS_LABELS[person.ausweis]} />
           <Zeile
             label="Stundenlohn"
-            value={satz ? `${formatAmount(satz.betragCents)} ${satz.inklFerien ? 'inkl.' : 'zzgl.'} Ferien` : '–'}
+            value={satz ? `${formatAmount(satz.betragCents)} zzgl. Ferien` : '–'}
           />
           <Zeile label="Eintritt" value={formatDate(person.eintritt)} />
           {person.austritt ? <Zeile label="Austritt" value={formatDate(person.austritt)} /> : null}
@@ -993,7 +994,6 @@ function ArbeitgeberDialog({ daten, onClose }: { daten: PutzhilfeDaten; onClose:
 interface LohnsatzFormular {
   gueltigAb: string
   betrag: string
-  inklFerien: boolean
 }
 
 /** Die Angaben zur Putzhilfe – alles, was auf Abrechnung und Vertrag steht. */
@@ -1041,9 +1041,8 @@ function PersonDialog({
       ? person.lohnsaetze.map((satz) => ({
           gueltigAb: satz.gueltigAb,
           betrag: formatAmount(satz.betragCents),
-          inklFerien: satz.inklFerien,
         }))
-      : [{ gueltigAb: '', betrag: '', inklFerien: false }],
+      : [{ gueltigAb: '', betrag: '' }],
   )
   const [lokal, setLokal] = useState<Record<string, string>>({})
   const felder = serverFelder(speichern.error)
@@ -1067,7 +1066,7 @@ function PersonDialog({
       // Der erste Satz gilt ab dem Eintritt; jeder weitere ab seinem Datum.
       const gueltigAb = i === 0 ? form.eintritt || satz.gueltigAb : satz.gueltigAb
       if (i > 0 && !gueltigAb) fehlt[`lohnsaetze.${i}.gueltigAb`] = 'Ab wann gilt der neue Lohn?'
-      return { gueltigAb, betragCents: betragCents ?? 0, inklFerien: satz.inklFerien }
+      return { gueltigAb, betragCents: betragCents ?? 0 }
     })
     const input: AngestellteInput = {
       ...form,
@@ -1189,7 +1188,12 @@ function PersonDialog({
           <div key={i} className="space-y-2 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
             <div className={i > 0 ? 'grid grid-cols-2 gap-2' : ''}>
               <Field
-                label={i === 0 ? 'Stundenlohn brutto, CHF' : 'Neuer Stundenlohn, CHF'}
+                label={i === 0 ? 'Stundenlohn brutto ohne Ferien, CHF' : 'Neuer Stundenlohn, CHF'}
+                hint={
+                  i === 0
+                    ? `Die Ferienentschädigung von ${formatSatz(ferienMillipercent(form.ferienWochen))} % kommt auf jeder Abrechnung dazu.`
+                    : undefined
+                }
                 inputMode="decimal"
                 value={satz.betrag}
                 onChange={(event) =>
@@ -1209,23 +1213,6 @@ function PersonDialog({
                 />
               ) : null}
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              {[false, true].map((inkl) => (
-                <button
-                  key={String(inkl)}
-                  type="button"
-                  onClick={() => setLohnsaetze(lohnsaetze.map((s, j) => (j === i ? { ...s, inklFerien: inkl } : s)))}
-                  aria-pressed={satz.inklFerien === inkl}
-                  className={`min-h-11 rounded-xl border px-2 text-sm font-semibold transition ${
-                    satz.inklFerien === inkl
-                      ? 'border-brand-800 bg-brand-800 text-white'
-                      : 'border-slate-300 text-slate-700 dark:border-slate-700 dark:text-slate-200'
-                  }`}
-                >
-                  {inkl ? 'inkl. Ferien' : 'zzgl. Ferien'}
-                </button>
-              ))}
-            </div>
             {i > 0 ? (
               <button
                 type="button"
@@ -1240,7 +1227,7 @@ function PersonDialog({
         {meldung('lohnsaetze') ? <p className="text-sm text-red-600">{meldung('lohnsaetze')}</p> : null}
         <button
           type="button"
-          onClick={() => setLohnsaetze([...lohnsaetze, { gueltigAb: '', betrag: '', inklFerien: lohnsaetze[0]?.inklFerien ?? false }])}
+          onClick={() => setLohnsaetze([...lohnsaetze, { gueltigAb: '', betrag: '' }])}
           className="min-h-9 text-sm font-semibold text-brand-700 dark:text-brand-300"
         >
           + Lohnerhöhung erfassen

@@ -45,7 +45,7 @@ function person(overrides: Record<string, unknown> = {}): Angestellte {
     ahvNummer: '7569217076985',
     iban: 'CH9300762011623852957',
     eintritt: '2027-01-04',
-    lohnsaetze: [{ gueltigAb: '2027-01-01', betragCents: 3000, inklFerien: false }],
+    lohnsaetze: [{ gueltigAb: '2027-01-01', betragCents: 3000 }],
     ...overrides,
   })
   return {
@@ -219,7 +219,7 @@ describe('berechneMonat', () => {
     assert.equal(a.minuten, 16 * 60)
     assert.equal(a.lohnZeilen.length, 1)
     assert.equal(a.grundlohnCents, 48000)
-    assert.equal(a.ferienZuschlagCents, 4000)
+    assert.equal(a.ferienCents, 4000)
     assert.equal(a.bruttoCents, 52000)
 
     const abzug = Object.fromEntries(a.abzuege.map((p) => [p.key, p.cents]))
@@ -234,14 +234,16 @@ describe('berechneMonat', () => {
     assert.equal(a.rueckstellungCents, 10545)
   })
 
-  it('zieht die Ferien aus einem Lohn inklusive Ferien heraus', () => {
-    const p = person({ lohnsaetze: [{ gueltigAb: '2027-01-01', betragCents: 3250, inklFerien: true }] })
+  it('rechnet die Ferien immer dazu, auch bei einem älteren Satz „inkl. Ferien"', () => {
+    // So stand ein Satz gespeichert, als es die Wahl noch gab.
+    const alt = JSON.parse('{"gueltigAb":"2027-01-01","betragCents":3000,"inklFerien":true}')
+    const p = person({ lohnsaetze: [alt] })
+    assert.deepEqual(p.lohnsaetze, [{ gueltigAb: '2027-01-01', betragCents: 3000 }])
     const a = berechneMonat({ person: p, einsaetze: JANUAR, year: 2027, month: 1, saetze })
     assert.ok(a)
-    assert.equal(a.bruttoCents, 52000)
-    assert.equal(a.ferienZuschlagCents, 0)
-    assert.equal(a.ferienImAnsatzCents, 4000)
     assert.equal(a.grundlohnCents, 48000)
+    assert.equal(a.ferienCents, 4000)
+    assert.equal(a.bruttoCents, 52000)
   })
 
   it('zieht den Nichtberufsunfall nur ab acht Stunden pro Woche ab', () => {
@@ -287,7 +289,7 @@ describe('berechneMonat', () => {
 
   it('schlüsselt den Stundenlohn für den Vertrag auf', () => {
     const lohn = stundenlohnAufschluesseln(
-      { gueltigAb: '2027-01-01', betragCents: 3000, inklFerien: false },
+      { gueltigAb: '2027-01-01', betragCents: 3000 },
       4,
       saetze.saetze,
       false,

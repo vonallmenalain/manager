@@ -72,25 +72,15 @@ export function lohnZeilen(a: Monatsabrechnung): DokZeile[] {
   for (const zeile of a.lohnZeilen) {
     zeilen.push({
       zellen: [
-        `${zeile.inklFerien ? 'Lohn inkl. Ferien' : 'Grundlohn'}, ${formatStunden(zeile.minuten)} Std.`,
+        `Grundlohn, ${formatStunden(zeile.minuten)} Std.`,
         `à ${CHF(zeile.satzCents)}`,
         CHF(zeile.cents),
       ],
     })
   }
-  if (a.ferienZuschlagCents > 0) {
+  if (a.ferienCents > 0) {
     zeilen.push({
-      zellen: ['Ferienentschädigung', `${formatSatz(a.ferienMillipercent)} %`, CHF(a.ferienZuschlagCents)],
-    })
-  }
-  if (a.ferienImAnsatzCents > 0) {
-    zeilen.push({
-      zellen: [
-        'darin Ferienentschädigung',
-        `${formatSatz(a.ferienMillipercent)} %`,
-        `(${CHF(a.ferienImAnsatzCents)})`,
-      ],
-      stil: 'gedaempft',
+      zellen: ['Ferienentschädigung', `${formatSatz(a.ferienMillipercent)} %`, CHF(a.ferienCents)],
     })
   }
   zeilen.push({ zellen: ['Bruttolohn', '', CHF(a.bruttoCents)], stil: 'stark', linie: true })
@@ -535,9 +525,7 @@ export function arbeitsvertragDokument(params: {
 
   abschnitt(
     'Lohn',
-    satz?.inklFerien
-      ? `Die Arbeitnehmerin erhält einen Stundenlohn von CHF ${CHF(satz.betragCents)} brutto, die Ferienentschädigung eingeschlossen. Er setzt sich wie folgt zusammen:`
-      : `Die Arbeitnehmerin erhält einen Stundenlohn von CHF ${CHF(satz?.betragCents ?? 0)} brutto, zuzüglich Ferienentschädigung. Daraus ergibt sich:`,
+    `Die Arbeitnehmerin erhält einen Stundenlohn von CHF ${CHF(satz?.betragCents ?? 0)} brutto, zuzüglich Ferienentschädigung. Daraus ergibt sich:`,
     ...(lohnTabelle ? [lohnTabelle] : []),
     'Die Abzüge richten sich nach den jeweils gültigen gesetzlichen Ansätzen; massgebend ist die monatliche ' +
       'Lohnabrechnung. Mit dem Stundenlohn ist der ganze Lohnanspruch abgegolten; ein 13. Monatslohn wird nicht ausgerichtet.',
