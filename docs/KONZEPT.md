@@ -1530,6 +1530,15 @@ Druckansicht setzt ihn als HTML, der Server mit pdf-lib als A4-PDF
 deshalb bei gleichem Inhalt Byte für Byte gleich – ein zweites „Ablegen" erkennt die
 Ablage an der Prüfsumme und legt nichts doppelt ab.
 
+**Beim Drucken nur das Blatt.** Beide Darstellungen brechen eine Seite zwischen zwei
+Abschnitten um, nicht mitten in einem (`abschnitte` in `dokument.ts`); die Unterschriften
+bleiben beim letzten Abschnitt, damit sie nie allein auf einer Seite stehen. Eine
+Seitenzahl („Seite 2 von 3") gibt es nur bei mehr als einer Seite. Datum, Uhrzeit, Titel
+und Adresse, die der Browser sonst in den Seitenrand druckt, fallen weg: Chrome lässt sie
+ganz weg, wenn die erste Seite oben und unten keinen Rand hat. Deshalb trägt die erste
+Seite ihren Abstand als Innenabstand, die weiteren einen gewöhnlichen Rand mit der
+Seitenzahl unten rechts (`index.css`).
+
 **Hinweise statt Checkliste.** Oben im Reiter steht, was als Nächstes zu tun ist, aus den
 Daten abgeleitet (`putzhilfeHinweise`): fehlende Angaben, der Vertrag, der Monat, der
 abzuschliessen oder zu überweisen ist, Lohnmeldung und AKB-Rechnung, ein ablaufender

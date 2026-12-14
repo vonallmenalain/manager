@@ -1,4 +1,4 @@
-import type { DokBlock, Dokument } from '@manager/shared'
+import { abschnitte, type DokBlock, type Dokument, type DokZeile } from '@manager/shared'
 import { PDFDocument, rgb, StandardFonts, type PDFFont, type PDFPage } from 'pdf-lib'
 
 /**
@@ -8,6 +8,10 @@ import { PDFDocument, rgb, StandardFonts, type PDFFont, type PDFPage } from 'pdf
  * Lohnabrechnung aus, die man ausdruckt und abheftet. Die Standardschriften
  * stecken in jedem PDF-Betrachter; eingebettet wird nichts, und die Datei
  * bleibt bei ein paar Kilobyte.
+ *
+ * Umgebrochen wird zwischen zwei Abschnitten (Überschrift samt Text), nicht
+ * mitten in einem – wie in der Druckansicht. Eine Seitenzahl steht nur, wo es
+ * mehr als eine Seite gibt.
  *
  * Die Standardschriften kennen nur den westeuropäischen Zeichensatz
  * (WinAnsi). Was darin fehlt, wird ersetzt statt abzustürzen – ein Name mit
@@ -24,6 +28,18 @@ const LINIE = rgb(0.78, 0.79, 0.82)
 
 const GROESSE = { text: 10, klein: 8.5, titel: 17, ueberschrift: 11.5, fuss: 8 }
 const ZEILE = 1.38
+
+/** Platz für Text auf einer ganzen Seite. */
+const SATZHOEHE = SEITE.hoehe - RAND.oben - RAND.unten
+
+type TabellenBlock = Extract<DokBlock, { typ: 'tabelle' }>
+
+interface Spalte {
+  text: string
+  rechts?: boolean
+  x: number
+  breite: number
+}
 
 interface Schriften {
   normal: PDFFont
@@ -79,9 +95,7 @@ export async function dokumentAlsPdf(dokument: Dokument, datum: Date): Promise<U
       .join('')
 
   const satz = new Setzer(pdf, schriften, sauber)
-  for (const [index, block] of dokument.bloecke.entries()) {
-    satz.block(block, dokument.bloecke[index + 1])
-  }
+  for (const abschnitt of abschnitte(dokument.bloecke)) satz.abschnitt(abschnitt)
   satz.fusszeilen(dokument.fuss ? sauber(dokument.fuss) : '')
 
   return pdf.save({ useObjectStreams: true })
@@ -116,6 +130,10 @@ class Setzer {
   /** Platz für `hoehe` Punkte – sonst eine neue Seite. */
   private platz(hoehe: number): void {
     if (this.y - hoehe < RAND.unten) this.neueSeite()
+  }
+
+  private obenAufSeite(): boolean {
+    return this.y >= SEITE.hoehe - RAND.oben
   }
 
   private text(text: string, x: number, groesse: number, font: PDFFont, farbe = SCHWARZ): void {
@@ -156,6 +174,55 @@ class Setzer {
       zeilen.push(zeile)
     }
     return zeilen
+  }
+
+  /**
+   * Ein Abschnitt, der nicht mehr ganz auf die Seite passt, beginnt auf der
+   * nächsten. Ist er allein länger als eine Seite, wird er umgebrochen, wo
+   * die Seite voll ist – eine halb leere Seite davor brächte nichts.
+   */
+  abschnitt(bloecke: DokBlock[]): void {
+    if (bloecke.length > 1 && !this.obenAufSeite()) {
+      const hoehe = bloecke.reduce((summe, block) => summe + this.hoehe(block), 0)
+      if (this.y - hoehe < RAND.unten && hoehe <= SATZHOEHE) this.neueSeite()
+    }
+    bloecke.forEach((block, i) => this.block(block, bloecke[i + 1]))
+  }
+
+  /**
+   * Wie viel Platz ein Block braucht – gerechnet wie beim Setzen unten, ohne
+   * den Abstand danach, der am Seitenende nicht stört.
+   */
+  private hoehe(block: DokBlock): number {
+    switch (block.typ) {
+      case 'kopf':
+        return Math.max(block.links.length, block.rechts.length) * GROESSE.text * ZEILE
+      case 'titel': {
+        const titel = this.umbrechen(block.text, this.schrift.fett, GROESSE.titel, BREITE).length
+        const unter = block.unter
+          ? this.umbrechen(block.unter, this.schrift.normal, GROESSE.text, BREITE).length
+          : 0
+        return titel * GROESSE.titel * 1.25 + (unter ? 2 + unter * GROESSE.text * ZEILE : 0)
+      }
+      case 'ueberschrift':
+        return 10 + GROESSE.ueberschrift * 1.6
+      case 'absatz': {
+        const stil = block.stil ?? 'normal'
+        const groesse = stil === 'klein' ? GROESSE.klein : GROESSE.text
+        const font = stil === 'stark' ? this.schrift.fett : this.schrift.normal
+        return this.umbrechen(block.text, font, groesse, BREITE).length * groesse * ZEILE
+      }
+      case 'tabelle': {
+        const spalten = this.spalten(block)
+        const kopf = this.mitKopf(block) ? GROESSE.klein * ZEILE + 6 : 0
+        return block.zeilen.reduce(
+          (summe, zeile) => summe + this.zeilenHoehe(zeile, spalten) + (zeile.linie ? 5 : 0),
+          kopf,
+        )
+      }
+      case 'unterschriften':
+        return 18 + 120
+    }
   }
 
   block(block: DokBlock, naechster: DokBlock | undefined): void {
@@ -217,7 +284,7 @@ class Setzer {
     // Eine Überschrift allein am Seitenende ist nutzlos: Sie braucht mindestens
     // ein paar Zeilen von dem, was folgt, auf derselben Seite.
     const folgt = naechster?.typ === 'tabelle' ? 70 : 45
-    this.y -= 10
+    if (!this.obenAufSeite()) this.y -= 10
     this.platz(GROESSE.ueberschrift * 1.6 + folgt)
     this.text(this.sauber(text), RAND.links, GROESSE.ueberschrift, this.schrift.fett)
     this.y -= GROESSE.ueberschrift * 1.6
@@ -236,7 +303,7 @@ class Setzer {
     this.y -= stil === 'klein' ? 4 : 7
   }
 
-  private tabelle(block: Extract<DokBlock, { typ: 'tabelle' }>): void {
+  private spalten(block: TabellenBlock): Spalte[] {
     const anteile = block.spalten.reduce((summe, spalte) => summe + spalte.anteil, 0)
     const luecke = 10
     let x = RAND.links
@@ -249,13 +316,31 @@ class Setzer {
     // Die letzte Spalte endet bündig am rechten Rand.
     const letzte = spalten.at(-1)
     if (letzte) letzte.breite += luecke
+    return spalten
+  }
 
+  private mitKopf(block: TabellenBlock): boolean {
+    return !block.ohneKopf && block.spalten.some((spalte) => spalte.text)
+  }
+
+  private zellen(zeile: DokZeile, spalten: Spalte[]): string[][] {
+    const font = zeile.stil === 'stark' ? this.schrift.fett : this.schrift.normal
+    return spalten.map((spalte, i) => this.umbrechen(zeile.zellen[i] ?? '', font, GROESSE.text, spalte.breite))
+  }
+
+  private zeilenHoehe(zeile: DokZeile, spalten: Spalte[]): number {
+    const zellen = this.zellen(zeile, spalten)
+    return Math.max(1, ...zellen.map((z) => z.length)) * GROESSE.text * ZEILE + 3
+  }
+
+  private tabelle(block: TabellenBlock): void {
+    const spalten = this.spalten(block)
     const groesse = GROESSE.text
     const zeilenHoehe = groesse * ZEILE
     const kopfGroesse = GROESSE.klein
 
     const zeichneKopf = () => {
-      if (block.ohneKopf || block.spalten.every((spalte) => !spalte.text)) return
+      if (!this.mitKopf(block)) return
       this.platz(kopfGroesse * ZEILE + zeilenHoehe + 6)
       for (const spalte of spalten) {
         const text = this.sauber(spalte.text)
@@ -272,9 +357,7 @@ class Setzer {
     for (const zeile of block.zeilen) {
       const font = zeile.stil === 'stark' ? this.schrift.fett : this.schrift.normal
       const farbe = zeile.stil === 'gedaempft' ? GRAU : SCHWARZ
-      const zellen = spalten.map((spalte, i) =>
-        this.umbrechen(zeile.zellen[i] ?? '', font, groesse, spalte.breite),
-      )
+      const zellen = this.zellen(zeile, spalten)
       const hoehe = Math.max(1, ...zellen.map((z) => z.length)) * zeilenHoehe + 3
       const linie = zeile.linie ? 5 : 0
       if (this.y - hoehe - linie < RAND.unten) {
@@ -342,6 +425,7 @@ class Setzer {
       if (fuss) {
         seite.drawText(fuss, { x: RAND.links, y, size: GROESSE.fuss, font: this.schrift.normal, color: GRAU })
       }
+      if (total < 2) return
       const nummer = `Seite ${i + 1} von ${total}`
       const breite = this.schrift.normal.widthOfTextAtSize(nummer, GROESSE.fuss)
       seite.drawText(nummer, {

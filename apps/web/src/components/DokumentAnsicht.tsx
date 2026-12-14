@@ -1,4 +1,4 @@
-import type { DokBlock, Dokument, DokZeile } from '@manager/shared'
+import { abschnitte, type DokBlock, type Dokument, type DokZeile } from '@manager/shared'
 
 /**
  * Ein Dokument als Blatt im Browser – dasselbe, das der Server als PDF
@@ -7,6 +7,11 @@ import type { DokBlock, Dokument, DokZeile } from '@manager/shared'
  *
  * Bewusst immer schwarz auf weiss, auch im dunklen Modus: Es ist ein
  * Schriftstück, und so sieht es auch auf Papier aus.
+ *
+ * Jeder Abschnitt – Überschrift samt Text, beim Vertrag der letzte samt den
+ * Unterschriften – hält beim Drucken zusammen: Die Seite bricht zwischen zwei
+ * Abschnitten um. Nur einer, der allein länger als eine Seite ist, wird
+ * geteilt. Den Seitenrand und die Seitenzahl setzt index.css.
  */
 export function DokumentAnsicht({ dokument }: { dokument: Dokument }) {
   return (
@@ -15,9 +20,17 @@ export function DokumentAnsicht({ dokument }: { dokument: Dokument }) {
       className="mx-auto w-full max-w-[210mm] bg-white px-6 py-8 text-[13px] leading-[1.4] text-slate-900 shadow-sm
         sm:px-[18mm] sm:py-[16mm] print:max-w-none print:p-0 print:text-[10pt] print:shadow-none"
     >
-      {dokument.bloecke.map((block, index) => (
-        <Block key={index} block={block} />
-      ))}
+      {abschnitte(dokument.bloecke).map((bloecke, index) =>
+        bloecke.length > 1 ? (
+          <section key={index} className="[break-inside:avoid]">
+            {bloecke.map((block, i) => (
+              <Block key={i} block={block} />
+            ))}
+          </section>
+        ) : (
+          bloecke.map((block) => <Block key={index} block={block} />)
+        ),
+      )}
       {dokument.fuss ? (
         <p className="mt-10 border-t border-slate-200 pt-2 text-[11px] text-slate-500 print:text-[8pt]">
           {dokument.fuss}

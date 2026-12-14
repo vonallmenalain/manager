@@ -40,3 +40,30 @@ export interface Dokument {
   /** Klein am Fuss jeder Seite. */
   fuss?: string
 }
+
+/**
+ * Teilt die Bausteine in Abschnitte: eine Überschrift mit allem, was bis zur
+ * nächsten folgt. Beide Darstellungen brechen eine Seite zwischen zwei
+ * Abschnitten um, nicht mitten in einem – solange der Abschnitt auf eine
+ * Seite passt.
+ *
+ * Was vor der ersten Überschrift steht (Adressen, Titel, Vertragsparteien),
+ * steht je für sich. Die Unterschriften gehören zum letzten Abschnitt: Allein
+ * oben auf einer neuen Seite unterschriebe man ein Blatt ohne Vertragstext.
+ */
+export function abschnitte(bloecke: readonly DokBlock[]): DokBlock[][] {
+  const ergebnis: DokBlock[][] = []
+  let offen: DokBlock[] | null = null
+  for (const block of bloecke) {
+    if (block.typ === 'ueberschrift') {
+      offen = [block]
+      ergebnis.push(offen)
+    } else if (offen && block.typ !== 'titel' && block.typ !== 'kopf') {
+      offen.push(block)
+    } else {
+      offen = null
+      ergebnis.push([block])
+    }
+  }
+  return ergebnis
+}
