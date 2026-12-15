@@ -486,11 +486,6 @@ export function arbeitsvertragDokument(params: {
   abschnitt(
     'Arbeitszeit',
     ...(pensum ? [pensum] : []),
-    'Die Arbeitgeberin kann einen vereinbarten Einsatz bis spätestens am Vortag absagen, etwa wegen Abwesenheit ' +
-      'oder wenn keine Arbeit anfällt. Für einen rechtzeitig abgesagten Einsatz wird kein Lohn bezahlt. Sagt sie ' +
-      'später ab, wird die vereinbarte Zeit bezahlt (Art. 324 OR), es sei denn, die Parteien vereinbaren einen ' +
-      'Ersatztermin. Kann die Arbeitnehmerin einen zugesagten Einsatz nicht wahrnehmen, meldet sie dies so früh ' +
-      'wie möglich.',
     'Die Arbeitgeberin hält die geleisteten Stunden fest. Die Arbeitnehmerin erhält mit jeder Lohnabrechnung ' +
       'eine Aufstellung ihrer Einsätze.',
   )
@@ -527,7 +522,12 @@ export function arbeitsvertragDokument(params: {
 
   abschnitt(
     'Lohn',
-    `Die Arbeitnehmerin erhält einen Stundenlohn von CHF ${CHF(satz?.betragCents ?? 0)} brutto, zuzüglich Ferienentschädigung. Daraus ergibt sich:`,
+    // Der Stundenlohn ist inklusive Ferienentschädigung genannt, aufgeteilt in Grundlohn und Zuschlag.
+    lohn
+      ? `Die Arbeitnehmerin erhält einen Stundenlohn von CHF ${CHF(lohn.bruttoCents)} brutto ` +
+          `(Grundlohn CHF ${CHF(lohn.grundlohnCents)} plus CHF ${CHF(lohn.ferienCents)} Ferienentschädigung). ` +
+          'Daraus ergibt sich:'
+      : `Die Arbeitnehmerin erhält einen Stundenlohn von CHF ${CHF(satz?.betragCents ?? 0)} brutto, zuzüglich Ferienentschädigung.`,
     ...(lohnTabelle ? [lohnTabelle] : []),
     'Die Abzüge richten sich nach den jeweils gültigen gesetzlichen Ansätzen; massgebend ist die monatliche ' +
       'Lohnabrechnung. Mit dem Stundenlohn ist der ganze Lohnanspruch abgegolten; ein 13. Monatslohn wird nicht ausgerichtet.',
