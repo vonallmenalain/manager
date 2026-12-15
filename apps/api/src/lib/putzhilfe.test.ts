@@ -510,7 +510,11 @@ describe('Dokumente', () => {
       arbeitsvertragDokument({ arbeitgeber: ARBEITGEBER, person: person(), saetze, datum: '2026-12-14' }),
     )
     assert.match(text, /Das Arbeitsverhältnis beginnt am 04\.01\.2027/)
-    assert.match(text, /Stundenlohn von CHF 30\.00 brutto, zuzüglich Ferienentschädigung/)
+    assert.match(
+      text,
+      /Stundenlohn von CHF 32\.50 brutto \(Grundlohn CHF 30\.00 plus CHF 2\.50 Ferienentschädigung\)\. Daraus ergibt sich:/,
+    )
+    assert.doesNotMatch(text, /zuzüglich Ferienentschädigung/)
     assert.match(text, /Bruttolohn pro Stunde \| 32\.50/)
     assert.match(text, /Art\. 35 Abs\. 3 Bst\. b und Art\. 36 NAV Hausdienst wird ausdrücklich wegbedungen/)
     assert.match(text, /Auf Wunsch der Arbeitnehmerin und im gegenseitigen Einverständnis verzichten die Parteien/)
@@ -518,9 +522,8 @@ describe('Dokumente', () => {
     assert.match(text, /– nachfolgend Arbeitnehmerin genannt –/)
     assert.match(text, /Als Richtwert ist ein Pensum von 1 bis 2 Stunden pro Woche vorgesehen\. Ein Anspruch/)
     assert.doesNotMatch(text, /nach Bedarf der Arbeitgeberin|frei, ihn anzunehmen/)
-    assert.match(text, /bis spätestens am Vortag absagen/)
-    assert.match(text, /rechtzeitig abgesagten Einsatz wird kein Lohn bezahlt/)
-    assert.match(text, /Sagt sie später ab, wird die vereinbarte Zeit bezahlt \(Art\. 324 OR\)/)
+    assert.doesNotMatch(text, /Vortag absagen|abgesagten Einsatz|Art\. 324 OR|so früh wie möglich/)
+    assert.match(text, /Die Arbeitgeberin hält die geleisteten Stunden fest/)
     assert.doesNotMatch(text, /einsehen/)
     assert.match(text, /Art\. 10 NAV Hausdienst/)
     assert.match(text, /Nichtberufsunfälle nicht über die Arbeitgeberin versichert/)
@@ -558,7 +561,7 @@ describe('Dokumente', () => {
     const absaetze = vertrag.bloecke.flatMap((block) => (block.typ === 'absatz' ? [block.text] : []))
     assert.ok(absaetze.every((text) => text.trim()))
     assert.match(texte(vertrag), /3\. Arbeitszeit/)
-    assert.match(texte(vertrag), /bis spätestens am Vortag absagen/)
+    assert.match(texte(vertrag), /Die Arbeitgeberin hält die geleisteten Stunden fest/)
   })
 
   it('verlangt bei Status S die Meldung vor dem Stellenantritt', () => {

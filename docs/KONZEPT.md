@@ -1485,10 +1485,15 @@ unter „Arbeitszeit" zum Umfang sagt, kommt ganz aus den Angaben zur Putzhilfe:
 „Pensum" und „Übliche Einsatzzeit" stehen wörtlich als ein Absatz im Vertrag, als ganze
 Sätze (fehlt der Schlusspunkt, setzt ihn die App). Der Vorschlag für das Pensum hält fest,
 dass es ein Richtwert ohne Anspruch auf Stunden oder Einsätze ist – so ist weder
-Bereitschaft noch ein Mindestpensum geschuldet. Einen zugesagten Termin kann die
-Arbeitgeberin bis zum Vortag ohne Lohnfolge absagen; sagt sie erst am Einsatztag ab, gerät
-sie in Annahmeverzug, und die Zeit ist nach Art. 324 OR geschuldet – das lässt sich nach
-Art. 362 OR nicht zum Nachteil der Arbeitnehmerin wegbedingen.
+Bereitschaft noch ein Mindestpensum geschuldet. Eine eigene Absageregel enthält der
+Vertrag nicht. Es gilt das Gesetz: Sagt die Arbeitgeberin einen zugesagten Termin erst am
+Einsatztag ab, gerät sie in Annahmeverzug, und die Zeit ist nach Art. 324 OR geschuldet –
+das lässt sich nach Art. 362 OR nicht zum Nachteil der Arbeitnehmerin wegbedingen.
+
+Unter „Lohn" nennt der Vertrag den Stundenlohn brutto inklusive Ferienentschädigung und
+teilt ihn gleich auf, etwa „CHF 26.00 brutto (Grundlohn CHF 24.00 plus CHF 2.00
+Ferienentschädigung)". Die drei Beträge kommen aus derselben Rechnung wie die Tabelle
+darunter: erfasster Stundenlohn ohne Ferien plus Zuschlag nach Ferienwochen.
 
 **Drei Arten von Einsätzen.** „Gearbeitet", „Abgesagt, bezahlt" (die Arbeitgeberin sagt
 erst am Einsatztag ab und es gibt keinen Ersatztermin – Art. 324 OR; rechtzeitig
