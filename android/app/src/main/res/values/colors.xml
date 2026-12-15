@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- wie die Web-App (apps/web/src/index.css, brand-*) -->
+    <!-- App-Symbol: immer die Marke, auch im Dunkeln -->
+    <color name="symbol_hintergrund">#1e3a5f</color>
+    <color name="marke_hell">#dae7f3</color>
+    <color name="hintergrund">#f8fafc</color>
+    <color name="flaeche">#ffffff</color>
+    <color name="text">#0f172a</color>
+    <color name="leise">#64748b</color>
+    <color name="akzent">#1e3a5f</color>
+    <color name="akzent_text">#ffffff</color>
+    <color name="kreis">#94a3b8</color>
+    <!-- Notizfarben wie COLOR_STYLES in NoteParts.tsx -->
+    <color name="notiz_default">#f1f5f9</color>
+    <color name="notiz_gelb">#fffbeb</color>
+    <color name="notiz_gruen">#ecfdf5</color>
+    <color name="notiz_blau">#f0f9ff</color>
+    <color name="notiz_rosa">#fff1f2</color>
+    <color name="notiz_rand_default">#e2e8f0</color>
+    <color name="notiz_rand_gelb">#fde68a</color>
+    <color name="notiz_rand_gruen">#a7f3d0</color>
+    <color name="notiz_rand_blau">#bae6fd</color>
+    <color name="notiz_rand_rosa">#fecdd3</color>
+</resources>

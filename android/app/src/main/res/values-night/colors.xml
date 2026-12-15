@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="marke_hell">#234870</color>
+    <color name="hintergrund">#0b1220</color>
+    <color name="flaeche">#0f172a</color>
+    <color name="text">#e2e8f0</color>
+    <color name="leise">#94a3b8</color>
+    <color name="akzent">#8ab0d6</color>
+    <color name="akzent_text">#0b1220</color>
+    <color name="kreis">#64748b</color>
+    <color name="notiz_default">#1e293b</color>
+    <color name="notiz_gelb">#2a2113</color>
+    <color name="notiz_gruen">#0f2a22</color>
+    <color name="notiz_blau">#0c2536</color>
+    <color name="notiz_rosa">#2d1219</color>
+    <color name="notiz_rand_default">#334155</color>
+    <color name="notiz_rand_gelb">#78350f</color>
+    <color name="notiz_rand_gruen">#065f46</color>
+    <color name="notiz_rand_blau">#075985</color>
+    <color name="notiz_rand_rosa">#881337</color>
+</resources>

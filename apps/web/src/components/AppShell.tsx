@@ -5,6 +5,7 @@ import { ConnectionBanner } from './ConnectionBanner'
 import { BoltIcon, CartIcon, CoinIcon, DocumentIcon, HomeIcon, NoteIcon, SparkleIcon } from './icons'
 import { ProfileMenu } from './ProfileMenu'
 import { UpdateBanner } from './UpdateBanner'
+import { WidgetVerbinden } from './WidgetSheet'
 
 const TABS = [
   { to: '/', label: 'Start', Icon: HomeIcon, end: true },
@@ -67,6 +68,8 @@ export function AppShell({ user }: { user: PublicUser }) {
       </nav>
 
       <UpdateBanner />
+      {/* Die Android-Widgets bitten ums Verbinden (?widget-verbinden=…). */}
+      <WidgetVerbinden />
     </div>
   )
 }

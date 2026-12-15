@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Manager Widget: drei Widgets für den Android-Startbildschirm (Einkaufsliste,
+  Notizen, Neue Notiz) und dazu der Manager selbst als Trusted Web Activity –
+  die App öffnet https://manager.alae.app/app/ im Chrome, ohne Adressleiste,
+  mit derselben Anmeldung wie die installierte Web-App. Aufbau nach dem
+  Bauplan aus dem Jass-Repo (android/README.md).
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Damit das Liegengebliebene losgeht, sobald wieder Netz da ist (AbgleichJob). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <application
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/datensicherung"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="false"
+        android:theme="@style/Manager">
+
+        <!-- App → Website; die Website → App steht in /.well-known/assetlinks.json -->
+        <meta-data
+            android:name="asset_statements"
+            android:resource="@string/asset_statements" />
+
+        <activity
+            android:name=".StartActivity"
+            android:alwaysRetainTaskState="true"
+            android:exported="true">
+            <meta-data
+                android:name="android.support.customtabs.trusted.DEFAULT_URL"
+                android:value="@string/start_url" />
+            <meta-data
+                android:name="android.support.customtabs.trusted.STATUS_BAR_COLOR"
+                android:resource="@color/hintergrund" />
+            <meta-data
+                android:name="android.support.customtabs.trusted.NAVIGATION_BAR_COLOR"
+                android:resource="@color/hintergrund" />
+            <meta-data
+                android:name="android.support.customtabs.trusted.SPLASH_IMAGE_DRAWABLE"
+                android:resource="@drawable/splash" />
+            <meta-data
+                android:name="android.support.customtabs.trusted.SPLASH_SCREEN_BACKGROUND_COLOR"
+                android:resource="@color/hintergrund" />
+            <meta-data
+                android:name="android.support.customtabs.trusted.SPLASH_SCREEN_FADE_OUT_DURATION"
+                android:value="300" />
+            <meta-data
+                android:name="android.support.customtabs.trusted.FILE_PROVIDER_AUTHORITY"
+                android:value="@string/datei_anbieter" />
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!--
+          Zwei Bestandteile der Bibliothek androidbrowserhelper, die hier stehen
+          müssen (siehe Bauplan im Jass-Repo): Fehlt ManageDataLauncherActivity,
+          stürzt die App beim Start mit «Component class … does not exist» ab.
+          Bewusst ohne android:manageSpaceActivity: «Speicher löschen» bei
+          «Manager Widget» löscht nur die Verbindung der Widgets, nicht die
+          Anmeldung des Managers in Chrome.
+        -->
+        <activity android:name="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity">
+            <meta-data
+                android:name="android.support.customtabs.trusted.MANAGE_SPACE_URL"
+                android:value="@string/start_url" />
+        </activity>
+        <activity android:name="com.google.androidbrowserhelper.trusted.FocusActivity" />
+
+        <!-- Das Startbild gibt die App so an Chrome weiter. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="@string/datei_anbieter"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/dateipfade" />
+        </provider>
+
+        <!--
+          Die Antwort der Web-App beim Verbinden: intent://verbinden?code=…&state=…
+          (apps/web/src/lib/widgetApp.ts). Angenommen wird sie nur, wenn diese
+          App die Verbindung selbst angefragt hat (state, siehe Verbindung.java).
+        -->
+        <activity
+            android:name=".VerbindenActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:taskAffinity=""
+            android:theme="@style/Manager.Dialog">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="verbinden"
+                    android:scheme="manager-widget" />
+            </intent-filter>
+        </activity>
+
+        <!-- Neuer Eintrag oder neue Notiz, direkt vom Widget aus. -->
+        <activity
+            android:name=".EingabeActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@style/Manager.Dialog"
+            android:windowSoftInputMode="stateVisible|adjustResize" />
+
+        <!-- Welche Notizen das Widget zeigt (auch: lange drücken → Einstellungen). -->
+        <activity
+            android:name=".NotizenAuswahlActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:taskAffinity=""
+            android:theme="@style/Manager.Einstellungen">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <receiver
+            android:name=".EinkaufWidget"
+            android:exported="true"
+            android:label="@string/einkauf_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_einkauf_info" />
+        </receiver>
+
+        <receiver
+            android:name=".NotizenWidget"
+            android:exported="true"
+            android:label="@string/notizen_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_notizen_info" />
+        </receiver>
+
+        <receiver
+            android:name=".SchnellNotizWidget"
+            android:exported="true"
+            android:label="@string/schnellnotiz_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_schnellnotiz_info" />
+        </receiver>
+
+        <!-- Was offline liegen blieb, geht raus, sobald wieder Netz da ist. -->
+        <service
+            android:name=".AbgleichJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+    </application>
+</manifest>

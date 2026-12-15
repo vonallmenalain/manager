@@ -652,6 +652,26 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ angestellteId }),
     }),
+
+  // Die Android-Widgets (siehe lib/widgetApp.ts): Einmal-Code fürs Verbinden,
+  // die verbundenen Telefone und das Trennen.
+  widgetKopplung: () =>
+    request<{ code: string; gueltigBis: string }>('/api/widget/kopplung', { method: 'POST' }),
+
+  widgetGeraete: () => request<{ geraete: WidgetGeraet[] }>('/api/widget/geraete'),
+
+  widgetGeraetTrennen: (id: string) =>
+    request<void>(`/api/widget/geraete/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+}
+
+/** Ein Telefon, dessen Widgets mit dem eigenen Konto verbunden sind. */
+export interface WidgetGeraet {
+  id: string
+  /** Wie es sich gemeldet hat, etwa „Google Pixel 8". */
+  name: string
+  createdAt: string
+  /** Zuletzt gesehen – höchstens stündlich nachgeführt, null wenn noch nie. */
+  lastUsedAt: string | null
 }
 
 export interface HausBills {

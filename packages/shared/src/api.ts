@@ -35,6 +35,8 @@ export const API_ERROR_CODES = {
   notFound: 'not_found',
   rateLimited: 'rate_limited',
   internal: 'internal_error',
+  /** Der Code zum Verbinden der Widget-App ist abgelaufen oder schon benutzt. */
+  kopplungUngueltig: 'kopplung_ungueltig',
 } as const
 
 export type ApiErrorCode = (typeof API_ERROR_CODES)[keyof typeof API_ERROR_CODES]

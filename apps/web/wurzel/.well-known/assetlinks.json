@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.alae.manager",
+      "sha256_cert_fingerprints": [
+        "16:5E:78:D7:23:FA:28:10:9F:B1:15:12:E7:E2:EB:78:B6:00:E6:B0:72:17:46:49:2B:73:5F:A2:6F:DC:47:38"
+      ]
+    }
+  }
+]

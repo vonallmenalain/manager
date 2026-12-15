@@ -306,6 +306,8 @@ erDiagram
 * `putzhilfe_jahre` – je Jahr Datum der Lohnmeldung, Betrag und Zahldatum der AKB-Rechnung
   und die zuletzt abgelegte Jahresabrechnung
 * `sessions` – angemeldete Geräte
+* `widget_geraete` – je verbundenem Telefon der Widget-App: Konto, Name des Geräts, Hash
+  des Schlüssels, verbunden am, zuletzt gesehen (siehe 8.3)
 
 **Dokument-Status:** `pendent` → `erledigt` → `archiviert`. Bewusst nur drei, mit
 `pendent` als Standard – was ankommt, liegt an.
@@ -1906,6 +1908,39 @@ Dies ist der einzige Punkt, an dem die Plattformen auseinanderlaufen:
 **Deshalb ist die Frage nach eurer Handy-Plattform die wichtigste offene Entscheidung** –
 sie bestimmt, welcher der beiden Wege in Etappe 2 gebaut wird (oder beide).
 
+### 8.3 Widgets auf dem Android-Startbildschirm
+
+Chrome auf Android legt für eine PWA keine Widgets an. Darum gibt es eine kleine
+Zusatz-App **«Manager Widget»** (`android/`, Anleitung in `android/README.md`),
+gebaut nach dem Bauplan aus dem Jass-Repo. Sie bringt drei Widgets mit:
+
+* **Einkaufsliste** – nur die offenen Einträge, nach Abteilung, scrollbar. Antippen
+  hakt ab (mit „Rückgängig" für zwei Minuten), **+** öffnet ein Eingabefenster für
+  mehrere Einträge hintereinander.
+* **Notizen** – die drei zuletzt bearbeiteten, in den Einstellungen des Widgets
+  auch mehr oder weniger, oder bestimmte Notizen zum Ankreuzen. Antippen öffnet
+  die Notiz im Manager (`/app/notizen?notiz=<id>`).
+* **Neue Notiz** – ein Knopf, der das Eingabefenster öffnet, ohne die App zu starten.
+
+Was ohne Netz abgehakt oder geschrieben wird, wartet auf dem Telefon und geht los,
+sobald wieder Netz da ist. Die App selbst öffnet den Manager als Trusted Web
+Activity – im Chrome, ohne Adressleiste, mit derselben Anmeldung. Dafür liegt
+`/.well-known/assetlinks.json` mit dem Fingerabdruck des Signierschlüssels in der
+Wurzel der Website.
+
+**Eigener Schlüssel statt Sitzung.** Die Widgets kommen nicht an das Cookie der
+Web-App. Verbunden wird über einen Einmal-Code: Die App öffnet den Manager mit
+`?widget-verbinden=<Zufallswert>`, der Manager fragt „Widgets verbinden?", holt
+einen Code (`POST /api/widget/kopplung`, 10 Minuten gültig) und schickt ihn per
+`intent://` nur an das Paket der App zurück. Die App prüft den Zufallswert und
+tauscht den Code gegen ihren Schlüssel (`POST /api/widget/verbinden`). Der Server
+speichert davon nur den SHA-256-Hash (`widget_geraete`). Unter Profil → Widgets
+stehen alle verbundenen Telefone mit „Trennen".
+
+Installiert wird die APK aus dem Profilmenü („Widget-App installieren", nur auf
+Android); sie liegt unter `apps/web/public/downloads/` und wird vom Service Worker
+nicht angefasst.
+
 ---
 
 ## 9. Sicherheit und Zugang
@@ -1921,6 +1956,10 @@ sie bestimmt, welcher der beiden Wege in Etappe 2 gebaut wird (oder beide).
 * **Sitzungsdauer:** 90 Tage mit rollierender Erneuerung. Auf dem Handy soll man sich
   nicht ständig neu anmelden. Optional später: Face-ID/Touch-ID via Passkey (WebAuthn).
 * **CORS:** Strikt auf `https://manager.alae.app` beschränkt, `credentials: true`.
+* **Widgets (Android):** eigener Schlüssel je Telefon, nur für `/api/widget/*` – offene
+  Einkaufsliste lesen, hinzufügen und abhaken, Notizen des Haushalts lesen und neue
+  anlegen. Dokumente, Finanzen und DocBase erreicht er nicht. Gespeichert wird nur sein
+  Hash; „Trennen" unter Profil → Widgets macht ihn sofort ungültig (siehe 8.3).
 * **Rate Limiting** auf Login und Upload-Endpunkten.
 * **Keine Ports offen.** Der Cloudflare Tunnel baut die Verbindung von innen nach aussen
   auf; die QNAP-Firewall braucht keine eingehende Regel. Zusätzlich: Cloudflare WAF-Regel,
@@ -2018,7 +2057,9 @@ manager/
 │   │                   src/           Manager, unter /app
 │   │                   src/docbase/   DocBase, unter /docbase
 │   │                   legacy-root/   Abmelde-Worker für die alte Adresse /
+│   │                   wurzel/        /.well-known/assetlinks.json für die Widget-App
 │   └── api/          Fastify + OCR-Worker → Container
+├── android/          Widget-App «Manager Widget» (Einkaufsliste, Notizen, Neue Notiz)
 ├── packages/
 │   └── shared/       Typen, Zod-Schemas, Berechnungslogik (von beiden genutzt)
 ├── infra/

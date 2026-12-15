@@ -7,8 +7,9 @@ import { useLogout } from '../lib/session'
 import { Button } from './Button'
 import { CategorySheet } from './CategorySheet'
 import { Field } from './Field'
-import { FolderIcon, LogoutIcon, PlusIcon } from './icons'
+import { FolderIcon, LogoutIcon, PlusIcon, WidgetIcon } from './icons'
 import { Modal, ModalCloseButton } from './Modal'
+import { WidgetApkLink, WidgetSheet } from './WidgetSheet'
 
 /**
  * Das eigene Konto, hinter dem Kreis mit dem Anfangsbuchstaben.
@@ -26,6 +27,7 @@ export function ProfileMenu({ user }: { user: PublicUser }) {
   const [open, setOpen] = useState(false)
   const [household, setHousehold] = useState(false)
   const [categories, setCategories] = useState(false)
+  const [widgets, setWidgets] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
   const logout = useLogout()
 
@@ -103,6 +105,24 @@ export function ProfileMenu({ user }: { user: PublicUser }) {
               Kategorien
             </button>
 
+            {/* Die Android-Widgets: einrichten und verbundene Telefone trennen –
+                und auf Android gleich der direkte Weg zur App. */}
+            <button
+              role="menuitem"
+              onClick={() => {
+                setOpen(false)
+                setWidgets(true)
+              }}
+              className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-sm transition active:bg-black/5 dark:active:bg-white/10"
+            >
+              <WidgetIcon className="size-4" />
+              Widgets
+            </button>
+            <WidgetApkLink
+              onClick={() => setOpen(false)}
+              className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-sm transition active:bg-black/5 dark:active:bg-white/10"
+            />
+
             {user.isAdmin ? (
               <>
                 <div className="my-1 border-t border-slate-200 dark:border-slate-800" />
@@ -138,6 +158,7 @@ export function ProfileMenu({ user }: { user: PublicUser }) {
       {categories ? (
         <CategorySheet isAdmin={user.isAdmin} onClose={() => setCategories(false)} />
       ) : null}
+      {widgets ? <WidgetSheet onClose={() => setWidgets(false)} /> : null}
     </>
   )
 }

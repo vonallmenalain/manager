@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 3 × 2 Felder. Welche Notizen es zeigt, lässt sich jederzeit umstellen
+     (lange drücken → Einstellungen); beim Platzieren fragt es nicht. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:configure="app.alae.manager.NotizenAuswahlActivity"
+    android:description="@string/notizen_beschreibung"
+    android:initialLayout="@layout/widget_notizen"
+    android:minWidth="180dp"
+    android:minHeight="110dp"
+    android:minResizeWidth="140dp"
+    android:minResizeHeight="110dp"
+    android:previewImage="@drawable/vorschau_notizen"
+    android:previewLayout="@layout/vorschau_notizen"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="3"
+    android:targetCellHeight="2"
+    android:updatePeriodMillis="3600000"
+    android:widgetCategory="home_screen"
+    android:widgetFeatures="reconfigurable|configuration_optional" />

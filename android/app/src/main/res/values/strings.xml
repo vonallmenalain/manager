@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="app_name">Manager Widget</string>
+    <!-- Die Web-App; Deep-Links hängen ihren Pfad an web_url an. -->
+    <string name="start_url" translatable="false">https://manager.alae.app/app/</string>
+    <string name="web_url" translatable="false">https://manager.alae.app/app/</string>
+    <string name="api_url" translatable="false">https://manager-api.alae.app</string>
+    <string name="datei_anbieter" translatable="false">app.alae.manager.fileprovider</string>
+    <string name="asset_statements" translatable="false">[{\"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://manager.alae.app\"}}]</string>
+
+    <string name="einkauf_name">Einkaufsliste</string>
+    <string name="einkauf_beschreibung">Die offenen Einträge der Einkaufsliste: antippen zum Abhaken, + für Neues.</string>
+    <string name="einkauf_titel">Einkauf</string>
+    <string name="einkauf_leer">Alles eingekauft ✓</string>
+    <string name="einkauf_neu">Neuer Eintrag</string>
+    <string name="einkauf_hinweis">z. B. Milch</string>
+    <string name="einkauf_hinzufuegen">Hinzufügen</string>
+    <string name="einkauf_abhaken">%1$s abhaken</string>
+    <string name="noch_nicht_uebertragen">Noch nicht übertragen</string>
+    <string name="neu_gruppe">Neu</string>
+    <!-- „offen" bleibt gleich, ob 1 oder 5 -->
+    <string name="offen_anzahl" tools:ignore="PluralsCandidate">%1$d offen</string>
+
+    <string name="notizen_name">Notizen</string>
+    <string name="notizen_beschreibung">Die zuletzt bearbeiteten Notizen – oder die, die du auswählst.</string>
+    <string name="notizen_titel">Notizen</string>
+    <string name="notizen_leer">Noch keine Notizen</string>
+    <string name="notizen_keine_gewaehlt">Keine Notiz gewählt. Lange drücken → Einstellungen.</string>
+
+    <string name="schnellnotiz_name">Neue Notiz</string>
+    <string name="schnellnotiz_beschreibung">Ein Tipp, und du schreibst eine neue Notiz – ohne die App zu öffnen.</string>
+    <string name="schnellnotiz_text">Neue Notiz</string>
+
+    <string name="notiz_neu">Neue Notiz</string>
+    <string name="notiz_titel_hinweis">Titel (freiwillig)</string>
+    <string name="notiz_text_hinweis">Notiz</string>
+    <string name="notiz_teilen">Mit dem Haushalt teilen</string>
+    <string name="speichern">Speichern</string>
+    <string name="abbrechen">Abbrechen</string>
+    <string name="fertig">Fertig</string>
+    <string name="notiz_gespeichert">Notiz gespeichert</string>
+    <string name="notiz_wartet">Gespeichert – wird übertragen, sobald das Telefon wieder Netz hat.</string>
+    <string name="notiz_leer">Die Notiz ist leer.</string>
+    <string name="eben_hinzugefuegt">Hinzugefügt: %1$s</string>
+
+    <string name="aktualisieren">Aktualisieren</string>
+    <string name="rueckgaengig">%1$s abgehakt · Rückgängig</string>
+    <plurals name="offline_warten">
+        <item quantity="one">Offline – 1 Änderung wartet</item>
+        <item quantity="other">Offline – %1$d Änderungen warten</item>
+    </plurals>
+    <string name="offline_stand">Offline · Stand %1$s</string>
+    <string name="laedt">Wird geladen …</string>
+
+    <string name="nicht_verbunden">Noch nicht mit dem Manager verbunden.</string>
+    <string name="verbinden">Verbinden</string>
+    <string name="verbinden_titel">Widgets verbinden</string>
+    <string name="verbinden_laeuft">Verbinde …</string>
+    <string name="verbunden_als">Verbunden mit dem Konto von %1$s. Die Widgets laden jetzt deine Einkaufsliste und Notizen.</string>
+    <string name="verbinden_fremd">Diese Verbindung wurde nicht hier angefragt. Bitte im Widget auf «Verbinden» tippen und es nochmals versuchen.</string>
+    <string name="verbinden_fehler">Verbinden hat nicht geklappt: %1$s</string>
+    <string name="kein_netz">Keine Verbindung zum Manager. Bitte später nochmals versuchen.</string>
+    <string name="zuerst_verbinden">Zuerst die Widgets mit dem Manager verbinden.</string>
+
+    <string name="auswahl_titel">Welche Notizen?</string>
+    <string name="auswahl_zuletzt">Die zuletzt bearbeiteten</string>
+    <string name="auswahl_bestimmte">Bestimmte Notizen</string>
+    <string name="auswahl_anzahl">Anzahl</string>
+    <string name="ohne_titel">Ohne Titel</string>
+
+    <!-- nur für die Vorschau in der Widget-Auswahl (layout/vorschau_*.xml) -->
+    <string name="vorschau_anzahl" translatable="false">3 offen</string>
+    <string name="vorschau_abteilung_1" translatable="false">Früchte &amp; Gemüse</string>
+    <string name="vorschau_abteilung_2" translatable="false">Molkerei</string>
+    <string name="vorschau_eintrag_1" translatable="false">Äpfel</string>
+    <string name="vorschau_eintrag_2" translatable="false">Rüebli</string>
+    <string name="vorschau_eintrag_3" translatable="false">Milch</string>
+    <string name="vorschau_notiz_1_titel" translatable="false">Ferien</string>
+    <string name="vorschau_notiz_1_text" translatable="false">☐ Koffer packen\n☐ Pflanzen giessen</string>
+    <string name="vorschau_notiz_2_titel" translatable="false">Geschenkideen</string>
+    <string name="vorschau_notiz_2_text" translatable="false">Buch, Kochkurs, Konzertkarten</string>
+</resources>

@@ -16,6 +16,7 @@ import financeRoutes from './routes/finance.js'
 import hausRoutes from './routes/haus.js'
 import hypothekRoutes from './routes/hypothek.js'
 import putzhilfeRoutes from './routes/putzhilfe.js'
+import widgetRoutes from './routes/widget.js'
 import healthRoutes from './routes/health.js'
 import noteRoutes from './routes/notes.js'
 import noteFileRoutes from './routes/note-files.js'
@@ -83,6 +84,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(hausRoutes)
   await app.register(hypothekRoutes)
   await app.register(putzhilfeRoutes)
+  await app.register(widgetRoutes)
 
   app.setNotFoundHandler(async (_request, reply) => {
     return reply.status(404).send(apiError(API_ERROR_CODES.notFound, 'Endpunkt nicht gefunden.'))
