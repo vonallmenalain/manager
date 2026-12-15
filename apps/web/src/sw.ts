@@ -6,6 +6,7 @@ import {
 } from 'workbox-precaching'
 import { NavigationRoute, registerRoute } from 'workbox-routing'
 
+import { MANAGER_SCOPE } from './lib/appScopes'
 import { SHARE_CACHE, SHARE_LANDING_PATH, SHARE_TARGET_PATH } from './lib/shareConstants'
 import { dateienZwischenspeichern } from './lib/offline/dateienImWorker'
 import { receiveShare } from './lib/shareReceiver'
@@ -32,8 +33,10 @@ dateienZwischenspeichern('manager')
  * bedient. Ohne diese Regel zeigt ein Aufruf ohne Verbindung die
  * Dinosaurier-Seite des Browsers, obwohl die App längst installiert ist.
  *
- * Ausgenommen sind API-Aufrufe – die müssen immer echt zum Server – und der
- * Teilen-Endpunkt, der weiter unten eigens behandelt wird.
+ * Ausgenommen sind API-Aufrufe – die müssen immer echt zum Server –, der
+ * Teilen-Endpunkt, der weiter unten eigens behandelt wird, und die Downloads
+ * (die Widget-App): Sonst bekäme, wer sie herunterlädt, die App-Hülle statt
+ * der APK.
  *
  * Die DocBase braucht hier keine Ausnahme mehr: Dieser Worker hat den
  * Geltungsbereich `/app/` und bekommt Navigationen nach `/docbase/` gar nicht
@@ -41,7 +44,7 @@ dateienZwischenspeichern('manager')
  */
 registerRoute(
   new NavigationRoute(createHandlerBoundToURL('index.html'), {
-    denylist: [/^\/api\//, new RegExp(`^${SHARE_TARGET_PATH}`)],
+    denylist: [/^\/api\//, new RegExp(`^${SHARE_TARGET_PATH}`), new RegExp(`^${MANAGER_SCOPE}downloads/`)],
   }),
 )
 

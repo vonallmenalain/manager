@@ -44,6 +44,10 @@ Arbeitsvertrag nach dem Normalarbeitsvertrag – und erinnert an Meldungen und F
 lassen sich weiter bearbeiten – die Änderungen warten auf dem Gerät und gehen zum Server,
 sobald er wieder antwortet –, alles andere zeigt, was zuletzt geladen war, samt der schon
 angesehenen Bilder.
+Für **Android** gibt es dazu die Widget-App «Manager Widget» mit drei Widgets für den
+Startbildschirm: die offene Einkaufsliste zum Abhaken und Ergänzen, die letzten oder
+ausgewählte Notizen und „Neue Notiz" – installiert und verbunden über das Profilmenü
+(siehe [android/README.md](android/README.md)).
 Offen ist nur noch der Feinschliff, siehe [Roadmap](docs/KONZEPT.md#12-roadmap).
 
 ## Idee in einem Satz
@@ -69,6 +73,7 @@ apps/web        React-PWAs (Vite, Tailwind, TanStack Query) → Netlify
   src/docbase/    DocBase – die medizinische Sammlung, unter /docbase
 apps/api        Fastify + SQLite + OCR-Worker → Container
 packages/shared Typen, Zod-Schemas, Berechnungslogik für beide Seiten
+android         Widget-App für den Android-Startbildschirm (Gradle, Robolectric)
 infra           Dockerfile, docker-compose für das QNAP
 docs            Konzept und Einrichtungsanleitung
 ```

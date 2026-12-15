@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 3 × 3 Felder, beliebig gross zu ziehen. Aktualisiert alle 30 Minuten
+     (das Minimum von Android) – und sofort nach jedem Tipp im Widget. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/einkauf_beschreibung"
+    android:initialLayout="@layout/widget_einkauf"
+    android:minWidth="180dp"
+    android:minHeight="180dp"
+    android:minResizeWidth="140dp"
+    android:minResizeHeight="110dp"
+    android:previewImage="@drawable/vorschau_einkauf"
+    android:previewLayout="@layout/vorschau_einkauf"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="3"
+    android:targetCellHeight="3"
+    android:updatePeriodMillis="1800000"
+    android:widgetCategory="home_screen" />

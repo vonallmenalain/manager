@@ -163,3 +163,19 @@
   for = "/docbase/assets/*"
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
+
+# Die Widget-App (android/): immer die neueste, und als Android-Paket.
+[[headers]]
+  for = "/app/downloads/manager-widget.apk"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+    Content-Type = "application/vnd.android.package-archive"
+    Content-Disposition = "attachment; filename=\"manager-widget.apk\""
+
+# Digital Asset Links für die Widget-App: Chrome liest die Datei hier, ohne
+# Umleitung (siehe apps/web/vite.config.ts, assetLinksAusliefern).
+[[headers]]
+  for = "/.well-known/assetlinks.json"
+  [headers.values]
+    Content-Type = "application/json"
+    Cache-Control = "public, max-age=3600"

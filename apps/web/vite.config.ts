@@ -40,6 +40,30 @@ function wurzelWorkerAusliefern(): Plugin {
   }
 }
 
+/**
+ * Legt die Digital Asset Links nach `/.well-known/assetlinks.json` (aus
+ * wurzel/.well-known/). Damit bestätigt die Website die Android-App «Manager
+ * Widget» (android/): Erst dann öffnet Chrome den Manager darin ohne
+ * Adressleiste (Trusted Web Activity). Steht dort der Fingerabdruck des
+ * Signierschlüssels – ändert sich der Schlüssel, muss er hier nach.
+ *
+ * Die Wurzel, nicht `/app/`: Chrome sucht die Datei nur dort, und sie darf
+ * nicht umgeleitet werden. Netlify liefert vorhandene Dateien vor der
+ * Sammelweiterleitung `/*` → `/app/:splat` aus.
+ */
+function assetLinksAusliefern(): Plugin {
+  return {
+    name: 'asset-links',
+    enforce: 'post',
+    async writeBundle(options) {
+      const dir = options.dir ?? resolve('dist/app')
+      const ziel = resolve(dirname(dir), '.well-known/assetlinks.json')
+      await mkdir(dirname(ziel), { recursive: true })
+      await copyFile(resolve('wurzel/.well-known/assetlinks.json'), ziel)
+    },
+  }
+}
+
 export default defineConfig({
   /**
    * Der Manager liegt unter `/app/`, nicht mehr unter `/`.
@@ -55,6 +79,7 @@ export default defineConfig({
   plugins: [
     react(),
     wurzelWorkerAusliefern(),
+    assetLinksAusliefern(),
     tailwindcss(),
     VitePWA({
       // Eigener Service Worker statt eines erzeugten: Nur so lässt sich der

@@ -1,0 +1,67 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Die Versionsnummer zählt bei jedem Release eins hoch (android/README.md).
+def versionNr = 1
+
+android {
+    namespace = 'app.alae.manager'
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = 'app.alae.manager'
+        // Android 12: Listen im Widget ohne eigenen Dienst (RemoteCollectionItems),
+        // Widgets, die sich ohne Einstellungsfenster platzieren lassen.
+        minSdk = 31
+        targetSdk = 36
+        versionCode = versionNr
+        versionName = "1.${versionNr - 1}"
+    }
+
+    // Der Schlüssel liegt nie im Repo: Pfad und Passwort kommen aus der
+    // Umgebung (lokal oder aus den GitHub-Secrets, siehe android/README.md).
+    signingConfigs {
+        release {
+            def datei = System.getenv('MANAGER_KEYSTORE')
+            if (datei) {
+                storeFile = file(datei)
+                storePassword = System.getenv('MANAGER_KEYSTORE_PASSWORT')
+                keyAlias = System.getenv('MANAGER_KEY_ALIAS') ?: 'manager'
+                keyPassword = System.getenv('MANAGER_KEYSTORE_PASSWORT')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled = true
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (System.getenv('MANAGER_KEYSTORE')) signingConfig = signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+            all {
+                // Bilder der Widgets zur Kontrolle (BilderTest)
+                systemProperty 'widget.bild', "${layout.buildDirectory.get().asFile}/widget"
+            }
+        }
+    }
+}
+
+dependencies {
+    // Trusted Web Activity: öffnet https://manager.alae.app/app/ im Chrome, ohne Adressleiste
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0'
+
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.16'
+}

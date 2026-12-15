@@ -7,7 +7,6 @@ import {
   normalizeRich,
   NOTE_SORT_STEP,
   noteQuerySchema,
-  parseChecklist,
   placeInOrder,
   reorderNotesSchema,
   upsertNoteSchema,
@@ -17,7 +16,7 @@ import {
   type NoteKind,
   type UpsertNoteInput,
 } from '@manager/shared'
-import { and, desc, eq, isNotNull, isNull, like, min, or, type SQL } from 'drizzle-orm'
+import { and, desc, eq, isNotNull, like, type SQL } from 'drizzle-orm'
 import type { FastifyPluginAsync } from 'fastify'
 
 import { db } from '../db/index.js'
@@ -25,6 +24,7 @@ import { categories, notes, type NoteRow } from '../db/schema.js'
 import { notFound, unauthorized, validationError } from '../lib/errors.js'
 import { categoryCondition } from '../lib/filters.js'
 import { linkNoteFiles } from '../lib/note-files.js'
+import { notDeleted, searchTextFor, topSortOrder, visibleTo } from '../lib/note-queries.js'
 
 function toApi(row: NoteRow): Note {
   return {
@@ -44,49 +44,6 @@ function toApi(row: NoteRow): Note {
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   }
-}
-
-/**
- * Wer eine Notiz sehen darf: wer sie angelegt hat, und bei geteilten alle.
- *
- * Steht bewusst in jeder Abfrage, auch beim Ändern und Löschen. Sonst liesse
- * sich eine fremde Notiz über ihre Kennung erreichen, ohne dass sie je in
- * einer Liste aufgetaucht wäre.
- *
- * Eine Notiz der DocBase kommt immer geteilt an (`upsertNoteSchema`) und fällt
- * damit schon über `shared` an jeden, der die Sammlung öffnen darf – dort gibt
- * es kein „nur für mich", das hier noch einen eigenen Zweig bräuchte.
- */
-function visibleTo(userId: string): SQL {
-  const condition = or(eq(notes.createdBy, userId), eq(notes.shared, true))
-  if (!condition) throw new Error('Sichtbarkeitsbedingung fehlt')
-  return condition
-}
-
-/**
- * Was noch nicht gelöscht ist. Eine gelöschte Notiz bleibt 30 Tage liegen,
- * damit „Rückgängig" sie zurückholen kann – sonst aber gibt es sie nicht: Sie
- * steht in keiner Liste und lässt sich nicht ändern.
- */
-function notDeleted(): SQL {
-  return isNull(notes.deletedAt)
-}
-
-/**
- * Der durchsuchbare Text einer Notiz.
- *
- * Bei einer Checkliste ohne die Kästchen: Gesucht wird nach „Milch", nicht
- * nach „[x] Milch", und ein Suchfeld voller eckiger Klammern fände sonst
- * jede Liste.
- */
-function searchTextFor(kind: NoteKind, title: string, body: string): string {
-  const text =
-    kind === 'liste'
-      ? parseChecklist(body)
-          .map((item) => item.text)
-          .join(' ')
-      : body
-  return normalizeForSearch(`${title} ${text}`)
 }
 
 /**
@@ -133,23 +90,6 @@ async function keptFormatting(
   return kind === 'liste'
     ? normalizeChecklistRich(body, rows[0]?.bodyRich)
     : normalizeRich(body, rows[0]?.bodyRich)
-}
-
-/**
- * Der Platz für eine neue Notiz: vor allen anderen ihres Bereichs.
- *
- * Wer seine Notizen geordnet hat, findet die neue oben und schiebt sie von
- * dort, wohin sie gehört – unten zwischen lauter Altem fände er sie nicht.
- * Solange niemand verschoben hat, stehen alle auf 0, und die neue Notiz steht
- * ohnehin oben, weil sie die zuletzt bearbeitete ist.
- */
-async function topSortOrder(bereich: Bereich): Promise<number> {
-  const rows = await db
-    .select({ kleinste: min(notes.sortOrder) })
-    .from(notes)
-    .where(and(eq(notes.bereich, bereich), notDeleted()))
-  const kleinste = rows[0]?.kleinste
-  return kleinste === null || kleinste === undefined ? 0 : Math.min(0, kleinste - NOTE_SORT_STEP)
 }
 
 /**

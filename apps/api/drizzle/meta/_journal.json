@@ -183,6 +183,13 @@
       "when": 1797240229349,
       "tag": "0025_putzhilfe",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "6",
+      "when": 1797323530849,
+      "tag": "0026_widget_geraete",
+      "breakpoints": true
     }
   ]
 }
