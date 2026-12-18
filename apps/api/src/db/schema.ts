@@ -492,6 +492,32 @@ export const healthInsuranceEntries = sqliteTable(
 export type HealthInsuranceEntryRow = typeof healthInsuranceEntries.$inferSelect
 
 /**
+ * Die Einzahlungen in die Säule 3a je Jahr – eine Zeile je Betrag, etwa je
+ * Konto oder Person. Gebaut und verrechnet wie die Steuern und die
+ * Krankenkasse: Sie mindern das Einkommen, auf das der Zehnte gerechnet wird;
+ * verrechenbar ist ein Zehntel ihrer Summe, wann, entscheidet sich bei jeder
+ * Zahlung.
+ */
+export const pillar3aEntries = sqliteTable(
+  'pillar3a_entries',
+  {
+    id: text('id').primaryKey(),
+    /** Das Jahr, für das eingezahlt wurde. */
+    year: integer('year').notNull(),
+    /** z. B. „Einzahlung". Leer, wenn der Betrag keinen Namen braucht. */
+    label: text('label').notNull().default(''),
+    amountCents: integer('amount_cents').notNull(),
+    /** Die Reihenfolge im Fenster – wie bei den Steuern. */
+    position: integer('position').notNull().default(0),
+    updatedBy: text('updated_by').references(() => users.id, { onDelete: 'set null' }),
+    updatedAt: text('updated_at').notNull().default(now),
+  },
+  (table) => [index('pillar3a_entries_year_idx').on(table.year)],
+)
+
+export type Pillar3aEntryRow = typeof pillar3aEntries.$inferSelect
+
+/**
  * Einnahmen, eine Zeile je Person und Monat – plus optional weitere Zeilen
  * für Bonus, Nebenverdienst und Ähnliches.
  */
@@ -548,6 +574,12 @@ export const donations = sqliteTable(
      * `donation_health_insurance_credits`.
      */
     healthInsuranceAppliedCents: integer('health_insurance_applied_cents').notNull().default(0),
+    /**
+     * Nur beim Zehnten: wie viel Guthaben aus der Säule 3a diese Zahlung
+     * verrechnet. Aus welchen Jahren es stammt, steht in
+     * `donation_pillar3a_credits`.
+     */
+    pillar3aAppliedCents: integer('pillar3a_applied_cents').notNull().default(0),
     createdBy: text('created_by')
       .notNull()
       .references(() => users.id),
@@ -602,6 +634,26 @@ export const donationHealthInsuranceCredits = sqliteTable(
 )
 
 export type DonationHealthInsuranceCreditRow = typeof donationHealthInsuranceCredits.$inferSelect
+
+/**
+ * Aus welchem Jahr der Säule 3a das verrechnete Guthaben einer Zahlung
+ * stammt – eine Zeile je Zahlung und Jahr, wie `donation_tax_credits`. Die
+ * Summe steht zusätzlich in `donations.pillar3a_applied_cents`. Eine gelöschte
+ * Zahlung nimmt ihre Zeilen mit und gibt das Guthaben wieder frei.
+ */
+export const donationPillar3aCredits = sqliteTable(
+  'donation_pillar3a_credits',
+  {
+    donationId: text('donation_id')
+      .notNull()
+      .references(() => donations.id, { onDelete: 'cascade' }),
+    year: integer('year').notNull(),
+    amountCents: integer('amount_cents').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.donationId, table.year] })],
+)
+
+export type DonationPillar3aCreditRow = typeof donationPillar3aCredits.$inferSelect
 
 /**
  * Rechnungen der Energie- und Wasserversorgung – je Zeile eine Rechnung.

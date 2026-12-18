@@ -269,6 +269,9 @@ erDiagram
   `donation_tax_credits`). Eigene Tabellen statt einer Spalte „Art" bei den Steuern: So
   bleiben die Steuern samt der Antwort, die die App auf den Telefonen liest, wie sie sind,
   und die Migration legt nur Neues an
+* `pillar3a_entries` – die Einzahlungen in die Säule 3a je Jahr, gebaut wie die
+  Krankenkasse und aus demselben Grund in eigenen Tabellen: dazu
+  `donations.pillar3a_applied_cents` und `donation_pillar3a_credits`
 * `utility_bills` – eine Zeile je Rechnung der Energie- und Wasserversorgung: Art
   (`abrechnung` oder `akonto`), Nummer, Datum, Periode, Zwischentotal, Akontoabzug,
   Rechnungsbetrag und MWST. Die **Sparten** liegen als JSON in einer Spalte: je Eintrag
@@ -1121,6 +1124,10 @@ Krankenkasse 2026                         Gespeichert
   Verrechenbar (10 %)                  600.00
 ```
 
+**Säule 3a:** Der dritte Abzug, wieder gleich gebaut – ein Knopf „Säule 3a", je Jahr
+beliebig viele Einzahlungen, verrechenbar ein Zehntel ihrer Summe, das Guthaben gehört
+dem Jahr der Einzahlung (`donation_pillar3a_credits`).
+
 Das Konzept sah ursprünglich drei Berechnungsbasen vor (`brutto`, `brutto_minus_steuern`,
 `netto`). Alle drei laufen auf dasselbe hinaus: Ob man das Bruttoeinkommen ohne Abzug
 oder das ausbezahlte Netto einträgt, ist dieselbe Rechnung mit einer anderen Zahl im
@@ -1149,20 +1156,22 @@ Einkommen (alle erfassten Monate)   CHF 16 000.00
 -> Zehnter (10 %)                    CHF  1 600.00
 - Steuern verrechnet                 CHF    400.00
 - Krankenkasse verrechnet            CHF    200.00
+- Säule 3a verrechnet                CHF    100.00
 - bereits bezahlt                    CHF    400.00
-= offen                              CHF    600.00
+= offen                              CHF    500.00
 ```
 
 Der Monatswert in der Liste ist damit schlicht ein Zehntel des Monatseinkommens. Was das
-Guthaben aus Steuern und Krankenkasse davon abzieht, steht in der Kachel zuoberst,
+Guthaben aus Steuern, Krankenkasse und Säule 3a davon abzieht, steht in der Kachel
+zuoberst – ein Abzug, von dem in diesem Jahr nichts verrechnet ist, ohne eigene Zeile –,
 zusammen mit dem Stand: wie viel verrechenbar ist, wie viel schon verrechnet wurde und wie
 viel noch offen – für das Jahr gleicher Zahl und, wo noch etwas offen ist, für die anderen
-Jahre.
+Jahre. Was für das Jahr noch gar nicht hinterlegt ist, steht in einem einzigen Satz.
 
 **Abrechnungsstand:** In `donations` werden geleistete Zahlungen erfasst (Datum, Betrag,
 Art: Zehnten / Fastopfer / andere Spende, dazu die abgerechneten Monate und – beim
-Zehnten – das verrechnete Guthaben aus Steuern und Krankenkasse samt den Jahren, aus denen
-es stammt).
+Zehnten – das verrechnete Guthaben aus Steuern, Krankenkasse und Säule 3a samt den Jahren,
+aus denen es stammt).
 Abgerechnet ist, was eine Zahlung abgehakt hat. Eine gelöschte Zahlung gibt ihre Monate wieder frei, und es gibt keine zweite
 Stelle, an der von Hand nachzuführen wäre.
 
@@ -1174,9 +1183,9 @@ Das Dashboard zeigt daraus dauerhaft:
 **Eine Zahlung, ein Vorgang:** Man hakt die offenen Monate ab – alles andere rechnet sich
 daraus. Der Zehnte steht nicht zur Eingabe: Er ist ein Zehntel des erfassten Einkommens
 dieser Monate, und ein Feld dafür wäre bloss eine Gelegenheit, sich zu vertippen. Zur
-Eingabe stehen die Monate, das Fastopfer je Monat, das verrechnete Guthaben aus Steuern
-und Krankenkasse und der Zahltag; unten in der Kachel steht, was zu überweisen ist, und
-woraus es besteht:
+Eingabe stehen die Monate, das Fastopfer je Monat, das verrechnete Guthaben aus Steuern,
+Krankenkasse und Säule 3a und der Zahltag; unten in der Kachel steht, was zu überweisen
+ist, und woraus es besteht:
 
 ```
 Monate abrechnen        [x] Januar   5 000.00   500.00
@@ -1184,13 +1193,17 @@ Monate abrechnen        [x] Januar   5 000.00   500.00
                         [x] März     5 000.00   500.00
                         [x] April    5 000.00   500.00
 Fastopfer pro Monat     CHF     50.00
-Steuern verrechnen      CHF  1 500.00
-                        [x] Steuern 2025                       1 500.00
-                            Bundessteuer, Staats- und Gemeindesteuer · 10 % von 15 000.00
-                        [ ] Steuern 2026                         300.00
-Krankenkasse verrechnen CHF    300.00
-                        [x] Krankenkasse 2025                    600.00
-                            Prämien, Franchise · 10 % von 6 000.00
+Verrechnen
+  v Steuern                                              möglich 1 800.00
+      CHF 1 500.00 verrechnet
+    Steuern verrechnen  CHF  1 500.00
+    [x] Steuern 2025                                             1 500.00
+        Bundessteuer, Staats- und Gemeindesteuer · 10 % von 15 000.00
+    [ ] Steuern 2026                                               300.00
+  > Krankenkasse                                         möglich   600.00
+      CHF 300.00 verrechnet
+  > Säule 3a                                             möglich   705.60
+      aus 2025
 Bezahlt am              01.05.2026
 
   Zu bezahlen                        CHF  400.00
@@ -1200,14 +1213,21 @@ Bezahlt am              01.05.2026
   Fastopfer (4 Monate × 50.00)            200.00
 ```
 
+**Die Abzüge stehen zugeklappt da.** Die meisten Zahlungen brauchen nicht alle drei, und
+drei Felder samt ihren Jahren machten das Fenster länger als den Bildschirm. Zugeklappt
+zeigt jeder Abzug nur, was sich daraus insgesamt verrechnen liesse („möglich", die Summe
+seiner offenen Jahre), und – sobald die Zahlung etwas davon nimmt – wie viel. Aufgeklappt
+stehen das Feld, die offenen Jahre und der Hinweis. In der Kachel unten erscheint ein Abzug
+erst, wenn die Zahlung etwas davon verrechnet.
+
 Unter dem Feld „Steuern verrechnen" stehen die Steuerjahre, in denen noch etwas offen ist,
 mit dem offenen Betrag. **Ein Häkchen verrechnet das Jahr ganz:** Ins Feld kommt, was die
 angehakten Jahre zusammen noch offen haben. Wer weniger verrechnen will, ändert danach den
 Betrag – er kommt dann weiter aus den angehakten Jahren. **Ohne Häkchen** kommt ein Betrag
 von Hand aus dem ältesten offenen Jahr zuerst; unter der Liste steht, aus welchem. Ein
 angehaktes Jahr, das inzwischen aufgebraucht ist, verrechnet nichts – die Zahlung weicht
-nicht still auf ein anderes Jahr aus. Unter „Krankenkasse verrechnen" gilt dasselbe für die
-Jahre der Krankenkasse.
+nicht still auf ein anderes Jahr aus. Bei Krankenkasse und Säule 3a gilt dasselbe für ihre
+Jahre.
 
 Gespeichert werden zwei Zeilen, weil die Kirche Zehnten und Fastopfer getrennt ausweist.
 Die Zeile für den Zehnten entsteht immer – auch über 0. Sie ist es, die die Monate
@@ -1216,9 +1236,9 @@ abrechnet, und ein Monat ohne Lohn will genauso abgehakt werden wie einer mit.
 Was sich nicht verrechnen lässt, wird gedeckelt statt abgewiesen: höchstens das
 verbleibende Guthaben (der angehakten Jahre) und höchstens der Zehnte dieser Zahlung. Der Rest bleibt stehen
 und wartet auf die nächste – ein Beleg über einen negativen Betrag wäre keine Zahlung.
-Steuern und Krankenkasse zusammen verrechnen höchstens den Zehnten der Zahlung; reicht er
-nicht für beides, kommen sie in der Reihenfolge des Fensters dran – zuerst die Steuern,
-dann die Krankenkasse mit dem, was übrig bleibt.
+Steuern, Krankenkasse und Säule 3a zusammen verrechnen höchstens den Zehnten der Zahlung;
+reicht er nicht für alle, kommen sie in der Reihenfolge des Fensters dran – zuerst die
+Steuern, dann die Krankenkasse, dann die Säule 3a mit dem, was übrig bleibt.
 Gerechnet wird mit derselben Funktion (`computePayment`) in der Vorschau und auf dem
 Server; am Bildschirm kann so keine andere Zahl stehen als gleich danach in der Liste.
 
@@ -1227,10 +1247,10 @@ wird der Betrag je Monat, weil man ihn so festlegt; die Zahlung nimmt ihn mal An
 abgehakter Monate.
 
 **Jahresübersicht:** Zuoberst die Kachel mit dem Stand – offener Zehnter, Einkommen,
-verrechnete Steuern und Krankenkasse, bezahlt. Darunter die Monatsliste und die Zahlungen. Export als CSV, mit Semikolon und einem
+verrechnete Steuern, Krankenkasse und Säule 3a, bezahlt. Darunter die Monatsliste und die Zahlungen. Export als CSV, mit Semikolon und einem
 BOM voran, damit Excel die Datei ohne Import-Dialog und mit richtigen Umlauten öffnet.
-Die Zahlungen stehen in derselben Datei, samt den Jahren der Steuern und der Krankenkasse,
-aus denen sie verrechnet haben, und ebenso die Beträge des Jahres – fürs Jahresgespräch
+Die Zahlungen stehen in derselben Datei, samt den Jahren der Steuern, der Krankenkasse und
+der Säule 3a, aus denen sie verrechnet haben, und ebenso die Beträge des Jahres – fürs Jahresgespräch
 soll man nicht zwei Sachen zusammensuchen müssen. **Kein PDF-Export:** Das Handy druckt jede Ansicht über
 „Teilen → Drucken → Als PDF sichern"; eine eigene PDF-Erzeugung im Container wäre
 Aufwand für etwas, das das Betriebssystem schon kann.
@@ -2152,6 +2172,8 @@ nichts davon hält den täglichen Gebrauch auf.
 | Steuern je Jahr | **Mehrere Beträge mit Bezeichnung, verrechnet wird ihre Summe** | Bundes- und Staatssteuer kommen als getrennte Rechnungen; ein einziges Feld zwang dazu, sie vorher von Hand zusammenzuzählen |
 | Steuern verrechnen | **Je Steuerjahr – anhaken oder Betrag von Hand** | Die Steuern eines Jahres stehen meist erst im nächsten fest; das Guthaben gehört deshalb dem Steuerjahr und nicht dem Jahr der Zahlung |
 | Krankenkasse | **Eigener Abzug neben den Steuern, gleich gerechnet** | Auch sie mindert das Einkommen, auf das der Zehnte gerechnet wird – ein Zehntel ihrer Summe, je Jahr verrechnet bei der Zahlung; reicht eine Zahlung nicht für beides, zuerst die Steuern |
+| Säule 3a | **Dritter Abzug, gleich gerechnet, nach der Krankenkasse an der Reihe** | Auch die Einzahlungen mindern das Einkommen, auf das der Zehnte gerechnet wird; eigene Tabellen, damit Steuern und Krankenkasse samt der Antwort für ältere Apps unverändert bleiben |
+| Abzüge beim Zahlen | **Zugeklappt, mit dem möglichen Total** | Drei Felder samt Jahren machten das Fenster länger als den Bildschirm; aufgeklappt wird nur, was man verrechnen will |
 | Zahlung erfassen | **Monate abhaken, Beträge rechnen lassen** | Der Zehnte steht im Einkommen; ein Eingabefeld dafür wäre nur eine Gelegenheit, sich zu vertippen |
 | App-Aktualisierung | **Selbst neu laden, sobald Ruhe ist – Hinweis mit Knopf nur noch für „sofort"** | 'autoUpdate' meldete den Worker nur an; die offene App lief bis zum vollständigen Schliessen mit dem alten Programm weiter. Danach wartete die neue Fassung auf einen Tipp, der oft ausblieb; jetzt lädt die App selbst, aber nie bei offenem Fenster, angefangenem Text oder laufendem Speichern |
 | Textebene prüfen | **Lang genug *und* lesbar** | Zweitausend Zeichen aus dem privaten Unicode-Bereich sehen nach Text aus und sind keiner |
