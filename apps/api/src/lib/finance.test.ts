@@ -4,6 +4,7 @@ import { describe, it } from 'node:test'
 import {
   computeHealthInsuranceYears,
   computePayment,
+  computePillar3aYears,
   computeTaxYears,
   computeYear,
   createPaymentSchema,
@@ -65,6 +66,8 @@ function payment(overrides: Partial<Donation> = {}): Donation {
     taxCredits: [],
     healthInsuranceAppliedCents: 0,
     healthInsuranceCredits: [],
+    pillar3aAppliedCents: 0,
+    pillar3aCredits: [],
     createdBy: 'alain',
     createdAt: '2026-03-01T10:00:00Z',
     ...overrides,
@@ -728,6 +731,231 @@ describe('Krankenkasse', () => {
             )
             assert.ok(rechnung.netTithingCents >= 0)
             assert.ok(rechnung.healthInsuranceCredits.every((credit) => credit.amountCents > 0))
+          }
+        }
+      }
+    }
+  })
+})
+
+describe('Säule 3a', () => {
+  const vier = income({ 1: CHF(5000), 2: CHF(5000), 3: CHF(5000), 4: CHF(5000) })
+
+  /** Ein Jahr der Säule 3a mit einem Betrag, davon schon verrechnet: `appliedCents`. */
+  function saeulenjahr(year: number, paidInCents: number, appliedCents = 0) {
+    const [figures] = computePillar3aYears(
+      [{ year, label: 'Einzahlung', amountCents: paidInCents }],
+      appliedCents > 0 ? [{ year, amountCents: appliedCents }] : [],
+    )
+    assert.ok(figures)
+    return figures
+  }
+
+  /** Ein Jahr der Krankenkasse – für die Tests, in denen alle drei Abzüge rechnen. */
+  function kassenjahr(year: number, costCents: number) {
+    const [figures] = computeHealthInsuranceYears(
+      [{ year, label: 'Prämien', amountCents: costCents }],
+      [],
+    )
+    assert.ok(figures)
+    return figures
+  }
+
+  it('gibt wie die anderen Abzüge ein Zehntel der Einzahlungen zum Verrechnen frei', () => {
+    const [jahr] = computePillar3aYears(
+      [
+        { year: 2025, label: 'Einzahlung Januar', amountCents: CHF(3500) },
+        { year: 2025, label: 'Einzahlung Dezember', amountCents: CHF(3500) },
+      ],
+      [{ year: 2025, amountCents: CHF(200) }],
+    )
+
+    assert.deepEqual(jahr, {
+      year: 2025,
+      totalCents: CHF(7000),
+      creditCents: CHF(700),
+      appliedCents: CHF(200),
+      openCents: CHF(500),
+      labels: ['Einzahlung Januar', 'Einzahlung Dezember'],
+    })
+  })
+
+  it('führt jedes Jahr für sich und rechnet nie unter null', () => {
+    const jahre = computePillar3aYears(
+      [
+        { year: 2026, label: '', amountCents: CHF(1000) },
+        { year: 2024, label: '', amountCents: CHF(2000) },
+      ],
+      // Mehr verrechnet als heute noch da ist: Der Betrag wurde nachträglich
+      // gesenkt. Die Zahlung ist geschehen – offen bleibt nichts.
+      [{ year: 2026, amountCents: CHF(150) }],
+    )
+
+    assert.deepEqual(
+      jahre.map((jahr) => [jahr.year, jahr.openCents]),
+      [
+        [2024, CHF(200)],
+        [2026, 0],
+      ],
+    )
+  })
+
+  it('zieht Steuern, Krankenkasse und Säule 3a zusammen vom Zehnten ab', () => {
+    const figures = computeYear(
+      income({ 1: CHF(8000), 2: CHF(8000) }),
+      [
+        payment({
+          amountCents: CHF(300),
+          taxAppliedCents: CHF(400),
+          healthInsuranceAppliedCents: CHF(200),
+          pillar3aAppliedCents: CHF(100),
+          pillar3aCredits: [{ year: 2026, amountCents: CHF(100) }],
+        }),
+      ],
+      steuerjahr(2026, CHF(12_000), CHF(400)),
+      kassenjahr(2026, CHF(6000)),
+      saeulenjahr(2026, CHF(7000), CHF(100)),
+    )
+
+    // 1'600 Zehnter − 400 Steuern − 200 Krankenkasse − 100 Säule 3a − 300 bezahlt = 600.
+    assert.equal(figures.openTithingCents, CHF(600))
+    assert.equal(figures.pillar3aCreditAppliedCents, CHF(100))
+    assert.equal(figures.pillar3aTotalCents, CHF(7000))
+    assert.equal(figures.pillar3aCreditTotalCents, CHF(700))
+    assert.equal(figures.pillar3aCreditOpenCents, CHF(600))
+  })
+
+  it('kennt ein Jahr ohne Säule 3a als null', () => {
+    const figures = computeYear(income({ 1: CHF(5000) }), [])
+
+    assert.equal(figures.pillar3aTotalCents, 0)
+    assert.equal(figures.pillar3aCreditAppliedCents, 0)
+    assert.equal(figures.pillar3aCreditOpenCents, 0)
+    assert.equal(figures.openTithingCents, CHF(500))
+  })
+
+  it('verrechnet ein angehaktes Jahr der Säule 3a', () => {
+    const rechnung = computePayment(
+      vier,
+      leer({ months: [1, 2], pillar3aYears: [2025], pillar3aAppliedCents: CHF(700) }),
+      [],
+      [],
+      [saeulenjahr(2024, CHF(7000)), saeulenjahr(2025, CHF(7000))],
+    )
+
+    assert.equal(rechnung.availablePillar3aCreditCents, CHF(700))
+    assert.equal(rechnung.pillar3aAppliedCents, CHF(700))
+    assert.deepEqual(rechnung.pillar3aCredits, [{ year: 2025, amountCents: CHF(700) }])
+    assert.equal(rechnung.netTithingCents, CHF(300))
+  })
+
+  it('nimmt einen Betrag von Hand aus dem ältesten Jahr der Säule 3a zuerst', () => {
+    const rechnung = computePayment(
+      vier,
+      leer({ months: [1, 2, 3, 4], pillar3aAppliedCents: CHF(900) }),
+      [],
+      [],
+      [saeulenjahr(2025, CHF(7000)), saeulenjahr(2024, CHF(3000), CHF(100))],
+    )
+
+    assert.deepEqual(rechnung.pillar3aCredits, [
+      { year: 2024, amountCents: CHF(200) },
+      { year: 2025, amountCents: CHF(700) },
+    ])
+  })
+
+  it('kommt nach Steuern und Krankenkasse an die Reihe', () => {
+    // Zwei Monate tragen CHF 1'000 Zehnten. Steuern CHF 600, Krankenkasse
+    // CHF 300 – für die Säule 3a bleiben CHF 100.
+    const rechnung = computePayment(
+      vier,
+      leer({
+        months: [1, 2],
+        taxAppliedCents: CHF(600),
+        healthInsuranceAppliedCents: CHF(300),
+        pillar3aAppliedCents: CHF(700),
+      }),
+      offen({ 2025: CHF(1200) }),
+      [kassenjahr(2025, CHF(6000))],
+      [saeulenjahr(2025, CHF(7000))],
+    )
+
+    assert.equal(rechnung.taxAppliedCents, CHF(600))
+    assert.equal(rechnung.healthInsuranceAppliedCents, CHF(300))
+    assert.equal(rechnung.availablePillar3aCreditCents, CHF(700))
+    assert.equal(rechnung.maxPillar3aCreditCents, CHF(100))
+    assert.equal(rechnung.pillar3aAppliedCents, CHF(100))
+    assert.deepEqual(rechnung.pillar3aCredits, [{ year: 2025, amountCents: CHF(100) }])
+    assert.equal(rechnung.netTithingCents, 0)
+  })
+
+  it('verrechnet nichts aus der Säule 3a, wenn die Zahlung nichts davon will', () => {
+    // So rechnet auch eine App von vor der Säule 3a: Sie schickt nichts dazu.
+    const rechnung = computePayment(
+      vier,
+      leer({ months: [1] }),
+      [],
+      [],
+      [saeulenjahr(2025, CHF(7000))],
+    )
+
+    assert.equal(rechnung.pillar3aAppliedCents, 0)
+    assert.deepEqual(rechnung.pillar3aCredits, [])
+    assert.equal(rechnung.netTithingCents, CHF(500))
+  })
+
+  it('nimmt eine Zahlung ohne Angaben zur Säule 3a an', () => {
+    const parsed = createPaymentSchema.parse({ months: [1], paidOn: '2026-03-01' })
+
+    assert.equal(parsed.pillar3aAppliedCents, 0)
+    assert.deepEqual(parsed.pillar3aYears, [])
+  })
+
+  it('verrechnet mit allen drei Abzügen zusammen nie mehr als den Zehnten', () => {
+    const steuern = offen({ 2024: CHF(300), 2025: CHF(1200) })
+    const kasse = [kassenjahr(2024, CHF(800)), kassenjahr(2025, CHF(6000))]
+    const saeule = [saeulenjahr(2024, CHF(1500)), saeulenjahr(2025, CHF(7000), CHF(50))]
+
+    for (const months of [[1], [1, 2], [1, 2, 3, 4]]) {
+      for (const steuer of [0, CHF(250), CHF(5000)]) {
+        for (const krankenkasse of [0, CHF(120), CHF(5000)]) {
+          for (const wunsch of [0, 1, CHF(79.99), CHF(450), CHF(5000)]) {
+            for (const pillar3aYears of [[], [2025]]) {
+              const rechnung = computePayment(
+                vier,
+                leer({
+                  months,
+                  taxAppliedCents: steuer,
+                  healthInsuranceAppliedCents: krankenkasse,
+                  pillar3aAppliedCents: wunsch,
+                  pillar3aYears,
+                }),
+                steuern,
+                kasse,
+                saeule,
+              )
+              const summe = rechnung.pillar3aCredits.reduce(
+                (total, credit) => total + credit.amountCents,
+                0,
+              )
+
+              assert.equal(summe, rechnung.pillar3aAppliedCents)
+              assert.ok(
+                rechnung.taxAppliedCents +
+                  rechnung.healthInsuranceAppliedCents +
+                  rechnung.pillar3aAppliedCents <=
+                  rechnung.tithingCents,
+              )
+              assert.equal(
+                rechnung.netTithingCents,
+                rechnung.tithingCents -
+                  rechnung.taxAppliedCents -
+                  rechnung.healthInsuranceAppliedCents -
+                  rechnung.pillar3aAppliedCents,
+              )
+              assert.ok(rechnung.netTithingCents >= 0)
+              assert.ok(rechnung.pillar3aCredits.every((credit) => credit.amountCents > 0))
+            }
           }
         }
       }

@@ -65,8 +65,8 @@ export const DONATION_LABELS: Record<DonationKind, string> = {
 }
 
 /**
- * Was sich von einem Abzug – den Steuern oder der Krankenkasse – überhaupt
- * verrechnen lässt: ein Zehntel.
+ * Was sich von einem Abzug – den Steuern, der Krankenkasse oder der Säule 3a
+ * – überhaupt verrechnen lässt: ein Zehntel.
  *
  * Ein Abzug mindert nicht die Zahlung, sondern das Einkommen, auf das der
  * Zehnte gerechnet wird. Von CHF 15'000 Steuern bleiben darum CHF 1'500
@@ -166,6 +166,41 @@ export const healthInsuranceCreditSchema = z.object({
 
 export type HealthInsuranceCredit = z.infer<typeof healthInsuranceCreditSchema>
 
+/**
+ * Eine Einzahlung in die Säule 3a eines Jahres, etwa je Konto oder Person.
+ *
+ * Gebaut und verrechnet wie die Steuern und die Krankenkasse: Was in die
+ * Säule 3a fliesst, mindert das Einkommen, auf das der Zehnte gerechnet wird.
+ * Verrechenbar ist ein Zehntel der Summe eines Jahres, wann, entscheidet sich
+ * bei der Zahlung.
+ */
+export const pillar3aEntrySchema = z.object({
+  id: z.string(),
+  /** Das Jahr, für das eingezahlt wurde. */
+  year: z.number().int(),
+  /** z. B. „Einzahlung" oder der Name des Kontos. Leer, wenn es keinen braucht. */
+  label: z.string(),
+  amountCents: z.number().int(),
+})
+
+export type Pillar3aEntry = z.infer<typeof pillar3aEntrySchema>
+
+/** Die Säule 3a eines Jahres wird gespeichert wie seine Steuern: als Ganzes. */
+export const savePillar3aSchema = saveTaxesSchema
+
+export type SavePillar3aInput = z.infer<typeof savePillar3aSchema>
+
+/**
+ * Ein Stück Guthaben aus der Säule 3a, das eine Zahlung verrechnet: aus
+ * welchem Jahr, und wie viel.
+ */
+export const pillar3aCreditSchema = z.object({
+  year: z.number().int(),
+  amountCents: z.number().int().min(0),
+})
+
+export type Pillar3aCredit = z.infer<typeof pillar3aCreditSchema>
+
 export const incomeEntrySchema = z.object({
   id: z.string(),
   year: z.number().int(),
@@ -214,6 +249,10 @@ export const donationSchema = z.object({
   healthInsuranceAppliedCents: z.number().int().min(0),
   /** Woher dieses Guthaben stammt – je Jahr der Krankenkasse, das älteste zuerst. */
   healthInsuranceCredits: z.array(healthInsuranceCreditSchema),
+  /** Nur beim Zehnten: wie viel Guthaben aus der Säule 3a mit ihr verrechnet wurde. */
+  pillar3aAppliedCents: z.number().int().min(0),
+  /** Woher dieses Guthaben stammt – je Jahr der Säule 3a, das älteste zuerst. */
+  pillar3aCredits: z.array(pillar3aCreditSchema),
   createdBy: z.string(),
   createdAt: z.string(),
 })
@@ -257,6 +296,10 @@ export const createPaymentSchema = z.object({
    * verrechnet damit nichts daraus.
    */
   healthInsuranceYears: z.array(z.number().int().min(2000).max(2100)).max(100).default([]),
+  /** Wie viel Guthaben aus der Säule 3a diese Zahlung verrechnet. */
+  pillar3aAppliedCents: z.number().int().min(0).max(100_000_000).default(0),
+  /** Die angehakten Jahre der Säule 3a – leer heisst wie bei der Krankenkasse: aus allen. */
+  pillar3aYears: z.array(z.number().int().min(2000).max(2100)).max(100).default([]),
   paidOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Datum im Format JJJJ-MM-TT'),
 })
 
@@ -309,7 +352,22 @@ export interface YearFigures {
   /** Was vom Guthaben der Krankenkasse dieses Jahres noch offen ist. Nie negativ. */
   healthInsuranceCreditOpenCents: number
 
-  /** Zehnter minus bezahlt minus verrechnetes Guthaben (Steuern und Krankenkasse). Nie negativ. */
+  /** Die Säule 3a dieses Jahres – die Summe ihrer Einträge. */
+  pillar3aTotalCents: number
+  /** Ein Zehntel davon: mehr lässt sich aus der Säule 3a dieses Jahres nicht verrechnen. */
+  pillar3aCreditTotalCents: number
+  /**
+   * Was die Zahlungen dieses Jahres an Guthaben aus der Säule 3a verrechnet
+   * haben – aus welchem Jahr auch immer. Um so viel wird der Zehnte kleiner.
+   */
+  pillar3aCreditAppliedCents: number
+  /** Was vom Guthaben der Säule 3a dieses Jahres noch offen ist. Nie negativ. */
+  pillar3aCreditOpenCents: number
+
+  /**
+   * Zehnter minus bezahlt minus verrechnetes Guthaben (Steuern, Krankenkasse,
+   * Säule 3a). Nie negativ.
+   */
   openTithingCents: number
   paidFastOfferingCents: number
 
@@ -338,13 +396,15 @@ export interface YearFigures {
  *
  * `tax` ist das Steuerjahr mit derselben Zahl, aus `computeTaxYears`. Fehlt
  * es, sind für das Jahr keine Steuern hinterlegt. `healthInsurance` ist
- * dasselbe für die Krankenkasse, aus `computeHealthInsuranceYears`.
+ * dasselbe für die Krankenkasse, aus `computeHealthInsuranceYears`, und
+ * `pillar3a` für die Säule 3a, aus `computePillar3aYears`.
  */
 export function computeYear(
   entries: readonly IncomeEntry[],
   donations: readonly Donation[],
   tax?: TaxYearFigures,
   healthInsurance?: HealthInsuranceYearFigures,
+  pillar3a?: Pillar3aYearFigures,
 ): YearFigures {
   const income = monthlyTotals(entries)
 
@@ -385,6 +445,11 @@ export function computeYear(
     (sum, donation) => sum + donation.healthInsuranceAppliedCents,
     0,
   )
+  // Und das aus der Säule 3a.
+  const pillar3aCreditAppliedCents = donations.reduce(
+    (sum, donation) => sum + donation.pillar3aAppliedCents,
+    0,
+  )
 
   // Der Abrechnungsstand folgt den Zahlungen: abgerechnet ist, was eine
   // Zahlung abhakt. Eine gelöschte Zahlung gibt ihre Monate damit wieder
@@ -414,12 +479,17 @@ export function computeYear(
     healthInsuranceCreditTotalCents: healthInsurance?.creditCents ?? 0,
     healthInsuranceCreditAppliedCents,
     healthInsuranceCreditOpenCents: healthInsurance?.openCents ?? 0,
+    pillar3aTotalCents: pillar3a?.totalCents ?? 0,
+    pillar3aCreditTotalCents: pillar3a?.creditCents ?? 0,
+    pillar3aCreditAppliedCents,
+    pillar3aCreditOpenCents: pillar3a?.openCents ?? 0,
     openTithingCents: Math.max(
       0,
       owedTithingCents -
         paidTithingCents -
         taxCreditAppliedCents -
-        healthInsuranceCreditAppliedCents,
+        healthInsuranceCreditAppliedCents -
+        pillar3aCreditAppliedCents,
     ),
     paidFastOfferingCents: sumDonations(donations, 'fastopfer'),
     settledMonths,
@@ -430,8 +500,8 @@ export function computeYear(
 // ------------------------------------------------- Steuer- und Kassenjahre
 
 /**
- * Ein Jahr eines Abzugs – der Steuern oder der Krankenkasse: was anfiel und
- * was davon verrechnet ist.
+ * Ein Jahr eines Abzugs – der Steuern, der Krankenkasse oder der Säule 3a:
+ * was anfiel und was davon verrechnet ist.
  */
 export interface DeductionYearFigures {
   year: number
@@ -450,11 +520,14 @@ export interface DeductionYearFigures {
 /** Ein Jahr der Krankenkasse: was an Kosten anfiel und was davon verrechnet ist. */
 export type HealthInsuranceYearFigures = DeductionYearFigures
 
+/** Ein Jahr der Säule 3a: was eingezahlt wurde und was davon verrechnet ist. */
+export type Pillar3aYearFigures = DeductionYearFigures
+
 /**
  * Stellt die Jahre eines Abzugs nebeneinander, das älteste zuerst.
  *
- * Steuern und Krankenkasse rechnen gleich: Das Guthaben gehört dem Jahr, in
- * dem die Kosten anfielen, und nicht dem Jahr der Zahlung. Eine Zahlung im
+ * Steuern, Krankenkasse und Säule 3a rechnen gleich: Das Guthaben gehört dem
+ * Jahr, in dem die Kosten anfielen, und nicht dem Jahr der Zahlung. Eine Zahlung im
  * März 2026 darf verrechnen, was 2025 anfiel – und was sie davon nimmt, fehlt
  * danach bei 2025 und nirgends sonst.
  *
@@ -512,6 +585,14 @@ export function computeHealthInsuranceYears(
   return computeDeductionYears(entries, credits)
 }
 
+/** Die Jahre der Säule 3a, das älteste zuerst – gerechnet wie die Steuerjahre. */
+export function computePillar3aYears(
+  entries: readonly Pick<Pillar3aEntry, 'year' | 'label' | 'amountCents'>[],
+  credits: readonly Pillar3aCredit[],
+): Pillar3aYearFigures[] {
+  return computeDeductionYears(entries, credits)
+}
+
 /**
  * Ein Steuerjahr: was an Steuern anfiel und was davon verrechnet ist.
  *
@@ -566,6 +647,10 @@ export interface PaymentDraft {
   healthInsuranceAppliedCents?: number
   /** Die angehakten Jahre der Krankenkasse – leer oder weggelassen wie bei `taxYears`. */
   healthInsuranceYears?: readonly number[]
+  /** Was an Guthaben aus der Säule 3a verrechnet werden soll – wird gedeckelt. */
+  pillar3aAppliedCents?: number
+  /** Die angehakten Jahre der Säule 3a – leer oder weggelassen wie bei `taxYears`. */
+  pillar3aYears?: readonly number[]
 }
 
 export interface PaymentFigures {
@@ -594,9 +679,20 @@ export interface PaymentFigures {
   healthInsuranceAppliedCents: number
   /** Woher das Verrechnete stammt – je Jahr der Krankenkasse, das älteste zuerst. */
   healthInsuranceCredits: HealthInsuranceCredit[]
+  /** Was in den gewählten Jahren der Säule 3a noch an Guthaben offen ist. */
+  availablePillar3aCreditCents: number
+  /**
+   * So viel Guthaben aus der Säule 3a lässt sich hier höchstens verrechnen:
+   * nach Steuern und Krankenkasse, mit dem, was die Zahlung dann noch trägt.
+   */
+  maxPillar3aCreditCents: number
+  /** Was aus der Säule 3a tatsächlich verrechnet wird: der Wunsch, gedeckelt. */
+  pillar3aAppliedCents: number
+  /** Woher das Verrechnete stammt – je Jahr der Säule 3a, das älteste zuerst. */
+  pillar3aCredits: Pillar3aCredit[]
   /** Fastopfer je Monat mal Anzahl Monate. */
   fastOfferingCents: number
-  /** Der Zehnte, wie er einbezahlt wird: nach Abzug des Guthabens aus Steuern und Krankenkasse. */
+  /** Der Zehnte, wie er einbezahlt wird: nach Abzug des Guthabens aus allen drei Abzügen. */
   netTithingCents: number
   /** Was insgesamt zu überweisen ist. */
   totalCents: number
@@ -612,18 +708,20 @@ export interface PaymentFigures {
  *
  * `taxYears` sind die Steuerjahre, wie `computeTaxYears` sie liefert – mit
  * dem, was in jedem noch offen ist. `healthInsuranceYears` dasselbe für
- * die Krankenkasse, aus `computeHealthInsuranceYears`.
+ * die Krankenkasse, aus `computeHealthInsuranceYears`, und `pillar3aYears`
+ * für die Säule 3a, aus `computePillar3aYears`.
  *
- * Beide zusammen verrechnen höchstens den Zehnten dieser Zahlung. Reicht er
- * nicht für alles, kommen sie in der Reihenfolge des Fensters dran: zuerst
- * die Steuern, dann die Krankenkasse mit dem, was übrig bleibt. Was die
- * Zahlung nicht mehr trägt, bleibt in seinem Jahr stehen.
+ * Alle drei zusammen verrechnen höchstens den Zehnten dieser Zahlung. Reicht
+ * er nicht für alles, kommen sie in der Reihenfolge des Fensters dran: zuerst
+ * die Steuern, dann die Krankenkasse, dann die Säule 3a – jede mit dem, was
+ * übrig bleibt. Was die Zahlung nicht mehr trägt, bleibt in seinem Jahr stehen.
  */
 export function computePayment(
   entries: readonly IncomeEntry[],
   draft: PaymentDraft,
   taxYears: readonly Pick<DeductionYearFigures, 'year' | 'openCents'>[],
   healthInsuranceYears: readonly Pick<DeductionYearFigures, 'year' | 'openCents'>[] = [],
+  pillar3aYears: readonly Pick<DeductionYearFigures, 'year' | 'openCents'>[] = [],
 ): PaymentFigures {
   const months = normalizeMonths(draft.months)
   const chosen = new Set(months)
@@ -640,8 +738,15 @@ export function computePayment(
     draft.healthInsuranceAppliedCents ?? 0,
     tithingCents - tax.appliedCents,
   )
+  const pillar3a = drawCredit(
+    pillar3aYears,
+    draft.pillar3aYears,
+    draft.pillar3aAppliedCents ?? 0,
+    tithingCents - tax.appliedCents - healthInsurance.appliedCents,
+  )
 
-  const netTithingCents = tithingCents - tax.appliedCents - healthInsurance.appliedCents
+  const netTithingCents =
+    tithingCents - tax.appliedCents - healthInsurance.appliedCents - pillar3a.appliedCents
   const fastOfferingCents = Math.max(0, draft.fastOfferingPerMonthCents) * months.length
 
   return {
@@ -656,6 +761,10 @@ export function computePayment(
     maxHealthInsuranceCreditCents: healthInsurance.maxCents,
     healthInsuranceAppliedCents: healthInsurance.appliedCents,
     healthInsuranceCredits: healthInsurance.parts,
+    availablePillar3aCreditCents: pillar3a.availableCents,
+    maxPillar3aCreditCents: pillar3a.maxCents,
+    pillar3aAppliedCents: pillar3a.appliedCents,
+    pillar3aCredits: pillar3a.parts,
     fastOfferingCents,
     netTithingCents,
     totalCents: netTithingCents + fastOfferingCents,
@@ -663,8 +772,8 @@ export function computePayment(
 }
 
 /**
- * Nimmt Guthaben aus den Jahren eines Abzugs – den Steuern oder der
- * Krankenkasse – und sagt, aus welchem Jahr wie viel.
+ * Nimmt Guthaben aus den Jahren eines Abzugs – den Steuern, der Krankenkasse
+ * oder der Säule 3a – und sagt, aus welchem Jahr wie viel.
  *
  * Das Guthaben stammt aus den angehakten Jahren – oder, ist keines angehakt,
  * aus allen mit offenem Rest. Das älteste kommt zuerst dran: Es wartet am

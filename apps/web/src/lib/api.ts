@@ -25,6 +25,8 @@ import type {
   ManagedDocument,
   MortgageSettings,
   Note,
+  Pillar3aEntry,
+  Pillar3aYearFigures,
   PreviewInfo,
   PublicUser,
   ReorderNotesInput,
@@ -32,6 +34,7 @@ import type {
   RichFile,
   SaveHealthInsuranceInput,
   SaveMonthInput,
+  SavePillar3aInput,
   SaveQuarterInput,
   SaveTaxesInput,
   SetupInput,
@@ -466,6 +469,12 @@ export const api = {
       body: JSON.stringify(input),
     }),
 
+  savePillar3a: (year: number, input: SavePillar3aInput) =>
+    request<FinanceYear>(`/api/finanzen/${year}/saeule-3a`, {
+      method: 'PUT',
+      body: JSON.stringify(input),
+    }),
+
   saveFinanceMonth: (year: number, month: number, input: SaveMonthInput) =>
     request<FinanceYear>(`/api/finanzen/${year}/monat/${month}`, {
       method: 'PUT',
@@ -699,5 +708,9 @@ export interface FinanceYear {
   healthInsuranceEntries: HealthInsuranceEntry[]
   /** Alle Jahre der Krankenkasse mit dem, was darin noch offen ist – das älteste zuerst. */
   healthInsuranceYears: HealthInsuranceYearFigures[]
+  /** Die Einzahlungen in die Säule 3a dieses Jahres. */
+  pillar3aEntries: Pillar3aEntry[]
+  /** Alle Jahre der Säule 3a mit dem, was darin noch offen ist – das älteste zuerst. */
+  pillar3aYears: Pillar3aYearFigures[]
   figures: YearFigures
 }

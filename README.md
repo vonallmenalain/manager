@@ -23,10 +23,10 @@ zurückholen, und Bilder und PDFs stehen auf Wunsch direkt im Text, ganz zum Ant
 oder als erkannter Text –, und die
 **Finanzen** rechnen
 Zehnten und Fastopfer ab – man hakt die offenen Monate ab, der Rest rechnet
-sich daraus, samt verrechenbarem Zehntel der Steuern und der Krankenkasse und
-CSV-Export. Steuern und Krankenkasse stehen je Jahr in beliebig vielen Beträgen –
-Bundessteuer, Staatssteuer, Prämien, Franchise –, und bei der Zahlung hakt man an,
-welche Jahre sie verrechnet. Der
+sich daraus, samt verrechenbarem Zehntel der Steuern, der Krankenkasse und der
+Säule 3a und CSV-Export. Diese drei Abzüge stehen je Jahr in beliebig vielen Beträgen –
+Bundessteuer, Staatssteuer, Prämien, Franchise, Einzahlungen –, und bei der Zahlung
+klappt man auf, was man verrechnen will, und hakt die Jahre an. Der
 Bereich **Haus** liest die Rechnungen der Energie- und Wasserversorgung direkt
 aus dem PDF – Strom, Wasser, Abwasser und Kehricht, mit Verbrauch, Ø Preis je
 Einheit und dem Vergleich mit dem Vorjahr, alles zusammen oder je Sparte

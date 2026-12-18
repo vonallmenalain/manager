@@ -2,12 +2,13 @@ import type {
   CreatePaymentInput,
   SaveHealthInsuranceInput,
   SaveMonthInput,
+  SavePillar3aInput,
   SaveTaxesInput,
 } from '@manager/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { api, type FinanceYear } from './api'
-import { mitKrankenkasse } from './financeJahr'
+import { mitAllenAbzuegen } from './financeJahr'
 
 const KEY = 'finanzen'
 
@@ -15,8 +16,8 @@ export function useFinanceYear(year: number) {
   return useQuery({
     queryKey: [KEY, year],
     queryFn: () => api.getFinanceYear(year),
-    // Auch ein aufbewahrtes Jahr von vor der Krankenkasse – siehe dort.
-    select: mitKrankenkasse,
+    // Auch ein aufbewahrtes Jahr von vor Krankenkasse oder Säule 3a – siehe dort.
+    select: mitAllenAbzuegen,
   })
 }
 
@@ -46,6 +47,10 @@ export function useSaveHealthInsurance(year: number) {
   return useFinanceMutation((input: SaveHealthInsuranceInput) =>
     api.saveHealthInsurance(year, input),
   )
+}
+
+export function useSavePillar3a(year: number) {
+  return useFinanceMutation((input: SavePillar3aInput) => api.savePillar3a(year, input))
 }
 
 export function useSaveFinanceMonth(year: number) {
