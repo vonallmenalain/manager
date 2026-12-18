@@ -462,6 +462,36 @@ export const taxEntries = sqliteTable(
 export type TaxEntryRow = typeof taxEntries.$inferSelect
 
 /**
+ * Die Kosten der Krankenkasse je Jahr – eine Zeile je Betrag, etwa die
+ * Prämien und die Franchise. Gebaut und verrechnet wie die Steuern in
+ * `tax_entries`: Sie mindern das Einkommen, auf das der Zehnte gerechnet
+ * wird; verrechenbar ist ein Zehntel ihrer Summe, wann, entscheidet sich bei
+ * jeder Zahlung.
+ *
+ * Eine eigene Tabelle statt einer Spalte „Art" in `tax_entries`: So bleiben
+ * die Steuern, wie sie sind – samt der Antwort, die die App auf den Telefonen
+ * liest –, und die Migration legt nur Neues an, statt Bestehendes umzubauen.
+ */
+export const healthInsuranceEntries = sqliteTable(
+  'health_insurance_entries',
+  {
+    id: text('id').primaryKey(),
+    /** Das Jahr, für das die Kosten angefallen sind. */
+    year: integer('year').notNull(),
+    /** z. B. „Prämien". Leer, wenn der Betrag keinen Namen braucht. */
+    label: text('label').notNull().default(''),
+    amountCents: integer('amount_cents').notNull(),
+    /** Die Reihenfolge im Fenster – wie bei den Steuern. */
+    position: integer('position').notNull().default(0),
+    updatedBy: text('updated_by').references(() => users.id, { onDelete: 'set null' }),
+    updatedAt: text('updated_at').notNull().default(now),
+  },
+  (table) => [index('health_insurance_entries_year_idx').on(table.year)],
+)
+
+export type HealthInsuranceEntryRow = typeof healthInsuranceEntries.$inferSelect
+
+/**
  * Einnahmen, eine Zeile je Person und Monat – plus optional weitere Zeilen
  * für Bonus, Nebenverdienst und Ähnliches.
  */
@@ -512,6 +542,12 @@ export const donations = sqliteTable(
      * welchen Steuerjahren es stammt, steht in `donation_tax_credits`.
      */
     taxAppliedCents: integer('tax_applied_cents').notNull().default(0),
+    /**
+     * Nur beim Zehnten: wie viel Guthaben aus der Krankenkasse diese Zahlung
+     * verrechnet. Aus welchen Jahren es stammt, steht in
+     * `donation_health_insurance_credits`.
+     */
+    healthInsuranceAppliedCents: integer('health_insurance_applied_cents').notNull().default(0),
     createdBy: text('created_by')
       .notNull()
       .references(() => users.id),
@@ -546,6 +582,26 @@ export const donationTaxCredits = sqliteTable(
 )
 
 export type DonationTaxCreditRow = typeof donationTaxCredits.$inferSelect
+
+/**
+ * Aus welchem Jahr der Krankenkasse das verrechnete Guthaben einer Zahlung
+ * stammt – eine Zeile je Zahlung und Jahr, wie `donation_tax_credits`. Die
+ * Summe steht zusätzlich in `donations.health_insurance_applied_cents`. Eine
+ * gelöschte Zahlung nimmt ihre Zeilen mit und gibt das Guthaben wieder frei.
+ */
+export const donationHealthInsuranceCredits = sqliteTable(
+  'donation_health_insurance_credits',
+  {
+    donationId: text('donation_id')
+      .notNull()
+      .references(() => donations.id, { onDelete: 'cascade' }),
+    year: integer('year').notNull(),
+    amountCents: integer('amount_cents').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.donationId, table.year] })],
+)
+
+export type DonationHealthInsuranceCreditRow = typeof donationHealthInsuranceCredits.$inferSelect
 
 /**
  * Rechnungen der Energie- und Wasserversorgung – je Zeile eine Rechnung.

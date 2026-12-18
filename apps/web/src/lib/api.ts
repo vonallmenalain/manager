@@ -13,6 +13,8 @@ import type {
   DocumentStatus,
   Donation,
   Health,
+  HealthInsuranceEntry,
+  HealthInsuranceYearFigures,
   HypothekDaten,
   HypothekImportInput,
   HypothekImportResult,
@@ -28,6 +30,7 @@ import type {
   ReorderNotesInput,
   RestoreShoppingItemsInput,
   RichFile,
+  SaveHealthInsuranceInput,
   SaveMonthInput,
   SaveQuarterInput,
   SaveTaxesInput,
@@ -457,6 +460,12 @@ export const api = {
       body: JSON.stringify(input),
     }),
 
+  saveHealthInsurance: (year: number, input: SaveHealthInsuranceInput) =>
+    request<FinanceYear>(`/api/finanzen/${year}/krankenkasse`, {
+      method: 'PUT',
+      body: JSON.stringify(input),
+    }),
+
   saveFinanceMonth: (year: number, month: number, input: SaveMonthInput) =>
     request<FinanceYear>(`/api/finanzen/${year}/monat/${month}`, {
       method: 'PUT',
@@ -686,5 +695,9 @@ export interface FinanceYear {
   taxEntries: TaxEntry[]
   /** Alle Steuerjahre mit dem, was darin noch offen ist – das älteste zuerst. */
   taxYears: TaxYearFigures[]
+  /** Die Krankenkasse dieses Jahres, etwa Prämien und Franchise. */
+  healthInsuranceEntries: HealthInsuranceEntry[]
+  /** Alle Jahre der Krankenkasse mit dem, was darin noch offen ist – das älteste zuerst. */
+  healthInsuranceYears: HealthInsuranceYearFigures[]
   figures: YearFigures
 }
