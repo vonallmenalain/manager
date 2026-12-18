@@ -65,14 +65,21 @@ export const DONATION_LABELS: Record<DonationKind, string> = {
 }
 
 /**
- * Was sich von einem Steuerbetrag überhaupt verrechnen lässt: ein Zehntel.
+ * Was sich von einem Abzug – den Steuern oder der Krankenkasse – überhaupt
+ * verrechnen lässt: ein Zehntel.
  *
- * Steuern mindern nicht die Zahlung, sondern das Einkommen, auf das der
+ * Ein Abzug mindert nicht die Zahlung, sondern das Einkommen, auf das der
  * Zehnte gerechnet wird. Von CHF 15'000 Steuern bleiben darum CHF 1'500
  * übrig, um die es beim Zehnten weniger wird – und nicht die ganze Summe.
+ * Für CHF 6'000 Krankenkasse gilt dasselbe: CHF 600.
  */
+export function deductionCreditFor(cents: number): number {
+  return Math.round(cents * TITHING_RATE)
+}
+
+/** Ein Zehntel eines Steuerbetrags – siehe `deductionCreditFor`. */
 export function taxCreditFor(taxCents: number): number {
-  return Math.round(taxCents * TITHING_RATE)
+  return deductionCreditFor(taxCents)
 }
 
 // ---------------------------------------------------------------- Schemas
@@ -124,6 +131,41 @@ export const taxCreditSchema = z.object({
 
 export type TaxCredit = z.infer<typeof taxCreditSchema>
 
+/**
+ * Ein Krankenkassenbetrag eines Jahres, etwa die Prämien oder die Franchise.
+ *
+ * Gebaut und verrechnet wie die Steuern: Die Kosten der Krankenkasse mindern
+ * das Einkommen, auf das der Zehnte gerechnet wird. Ein Jahr kann mehrere
+ * Beträge haben – verrechenbar ist ein Zehntel ihrer Summe, und wann, das
+ * entscheidet sich bei der Zahlung.
+ */
+export const healthInsuranceEntrySchema = z.object({
+  id: z.string(),
+  /** Das Jahr, für das die Kosten angefallen sind. */
+  year: z.number().int(),
+  /** z. B. „Prämien" oder „Franchise". Leer, wenn der Betrag keinen Namen braucht. */
+  label: z.string(),
+  amountCents: z.number().int(),
+})
+
+export type HealthInsuranceEntry = z.infer<typeof healthInsuranceEntrySchema>
+
+/** Die Krankenkasse eines Jahres wird gespeichert wie seine Steuern: als Ganzes. */
+export const saveHealthInsuranceSchema = saveTaxesSchema
+
+export type SaveHealthInsuranceInput = z.infer<typeof saveHealthInsuranceSchema>
+
+/**
+ * Ein Stück Krankenkassen-Guthaben, das eine Zahlung verrechnet: aus welchem
+ * Jahr, und wie viel.
+ */
+export const healthInsuranceCreditSchema = z.object({
+  year: z.number().int(),
+  amountCents: z.number().int().min(0),
+})
+
+export type HealthInsuranceCredit = z.infer<typeof healthInsuranceCreditSchema>
+
 export const incomeEntrySchema = z.object({
   id: z.string(),
   year: z.number().int(),
@@ -168,6 +210,10 @@ export const donationSchema = z.object({
   taxAppliedCents: z.number().int().min(0),
   /** Woher dieses Guthaben stammt – je Steuerjahr, das älteste zuerst. */
   taxCredits: z.array(taxCreditSchema),
+  /** Nur beim Zehnten: wie viel Krankenkassen-Guthaben mit ihr verrechnet wurde. */
+  healthInsuranceAppliedCents: z.number().int().min(0),
+  /** Woher dieses Guthaben stammt – je Jahr der Krankenkasse, das älteste zuerst. */
+  healthInsuranceCredits: z.array(healthInsuranceCreditSchema),
   createdBy: z.string(),
   createdAt: z.string(),
 })
@@ -179,10 +225,10 @@ export type Donation = z.infer<typeof donationSchema>
  * noch nicht abgerechnet sind, und überweist, was dafür zusammenkommt.
  *
  * Eingegeben wird nur, was man wirklich weiss – die Monate, das Fastopfer je
- * Monat, das verrechnete Steuerguthaben samt den Steuerjahren, aus denen es
- * stammt, und der Zahltag. Der Zehnte selbst ergibt sich aus dem erfassten
- * Einkommen dieser Monate; ein Feld dafür wäre eine Gelegenheit, sich zu
- * vertippen.
+ * Monat, das verrechnete Guthaben aus Steuern und Krankenkasse samt den
+ * Jahren, aus denen es stammt, und der Zahltag. Der Zehnte selbst ergibt sich
+ * aus dem erfassten Einkommen dieser Monate; ein Feld dafür wäre eine
+ * Gelegenheit, sich zu vertippen.
  *
  * Gespeichert werden zwei Zeilen (Zehnter und Fastopfer), weil die Kirche
  * beides getrennt ausweist.
@@ -202,6 +248,15 @@ export const createPaymentSchema = z.object({
    * bleibt es für sie (siehe `finance-compat.ts` im Backend).
    */
   taxYears: z.array(z.number().int().min(2000).max(2100)).max(100).optional(),
+  /** Wie viel Guthaben aus der Krankenkasse diese Zahlung verrechnet. */
+  healthInsuranceAppliedCents: z.number().int().min(0).max(100_000_000).default(0),
+  /**
+   * Die angehakten Jahre der Krankenkasse. Leer heisst wie bei den Steuern:
+   * aus allen, in denen noch etwas offen ist, das älteste zuerst. Eine App
+   * von vor der Krankenkasse schickt weder das noch einen Betrag – und
+   * verrechnet damit nichts daraus.
+   */
+  healthInsuranceYears: z.array(z.number().int().min(2000).max(2100)).max(100).default([]),
   paidOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Datum im Format JJJJ-MM-TT'),
 })
 
@@ -242,7 +297,19 @@ export interface YearFigures {
   /** Was vom Guthaben dieses Steuerjahres noch nicht verrechnet ist. Nie negativ. */
   taxCreditOpenCents: number
 
-  /** Zehnter minus bezahlt minus verrechnetes Guthaben. Nie negativ. */
+  /** Die Krankenkasse dieses Jahres – die Summe ihrer Einträge. */
+  healthInsuranceTotalCents: number
+  /** Ein Zehntel davon: mehr lässt sich aus der Krankenkasse dieses Jahres nicht verrechnen. */
+  healthInsuranceCreditTotalCents: number
+  /**
+   * Was die Zahlungen dieses Jahres an Krankenkassen-Guthaben verrechnet
+   * haben – aus welchem Jahr auch immer. Um so viel wird der Zehnte kleiner.
+   */
+  healthInsuranceCreditAppliedCents: number
+  /** Was vom Guthaben der Krankenkasse dieses Jahres noch offen ist. Nie negativ. */
+  healthInsuranceCreditOpenCents: number
+
+  /** Zehnter minus bezahlt minus verrechnetes Guthaben (Steuern und Krankenkasse). Nie negativ. */
   openTithingCents: number
   paidFastOfferingCents: number
 
@@ -270,12 +337,14 @@ export interface YearFigures {
  * abzieht, steht in der Jahresübersicht.
  *
  * `tax` ist das Steuerjahr mit derselben Zahl, aus `computeTaxYears`. Fehlt
- * es, sind für das Jahr keine Steuern hinterlegt.
+ * es, sind für das Jahr keine Steuern hinterlegt. `healthInsurance` ist
+ * dasselbe für die Krankenkasse, aus `computeHealthInsuranceYears`.
  */
 export function computeYear(
   entries: readonly IncomeEntry[],
   donations: readonly Donation[],
   tax?: TaxYearFigures,
+  healthInsurance?: HealthInsuranceYearFigures,
 ): YearFigures {
   const income = monthlyTotals(entries)
 
@@ -311,6 +380,11 @@ export function computeYear(
     (sum, donation) => sum + donation.taxAppliedCents,
     0,
   )
+  // Ebenso das Guthaben aus der Krankenkasse.
+  const healthInsuranceCreditAppliedCents = donations.reduce(
+    (sum, donation) => sum + donation.healthInsuranceAppliedCents,
+    0,
+  )
 
   // Der Abrechnungsstand folgt den Zahlungen: abgerechnet ist, was eine
   // Zahlung abhakt. Eine gelöschte Zahlung gibt ihre Monate damit wieder
@@ -336,16 +410,114 @@ export function computeYear(
     taxCreditTotalCents: tax?.creditCents ?? 0,
     taxCreditAppliedCents,
     taxCreditOpenCents: tax?.openCents ?? 0,
-    openTithingCents: Math.max(0, owedTithingCents - paidTithingCents - taxCreditAppliedCents),
+    healthInsuranceTotalCents: healthInsurance?.totalCents ?? 0,
+    healthInsuranceCreditTotalCents: healthInsurance?.creditCents ?? 0,
+    healthInsuranceCreditAppliedCents,
+    healthInsuranceCreditOpenCents: healthInsurance?.openCents ?? 0,
+    openTithingCents: Math.max(
+      0,
+      owedTithingCents -
+        paidTithingCents -
+        taxCreditAppliedCents -
+        healthInsuranceCreditAppliedCents,
+    ),
     paidFastOfferingCents: sumDonations(donations, 'fastopfer'),
     settledMonths,
     openMonths,
   }
 }
 
-// ------------------------------------------------------------ Steuerjahre
+// ------------------------------------------------- Steuer- und Kassenjahre
 
-/** Ein Steuerjahr: was an Steuern anfiel und was davon verrechnet ist. */
+/**
+ * Ein Jahr eines Abzugs – der Steuern oder der Krankenkasse: was anfiel und
+ * was davon verrechnet ist.
+ */
+export interface DeductionYearFigures {
+  year: number
+  /** Die Summe seiner Einträge. */
+  totalCents: number
+  /** Ein Zehntel davon – mehr lässt sich aus diesem Jahr nicht verrechnen. */
+  creditCents: number
+  /** Was Zahlungen davon schon verrechnet haben, gleich in welchem Jahr. */
+  appliedCents: number
+  /** Was noch zu verrechnen bleibt. Nie negativ. */
+  openCents: number
+  /** Die Bezeichnungen der Einträge in ihrer Reihenfolge, leere weggelassen. */
+  labels: string[]
+}
+
+/** Ein Jahr der Krankenkasse: was an Kosten anfiel und was davon verrechnet ist. */
+export type HealthInsuranceYearFigures = DeductionYearFigures
+
+/**
+ * Stellt die Jahre eines Abzugs nebeneinander, das älteste zuerst.
+ *
+ * Steuern und Krankenkasse rechnen gleich: Das Guthaben gehört dem Jahr, in
+ * dem die Kosten anfielen, und nicht dem Jahr der Zahlung. Eine Zahlung im
+ * März 2026 darf verrechnen, was 2025 anfiel – und was sie davon nimmt, fehlt
+ * danach bei 2025 und nirgends sonst.
+ *
+ * Verrechenbar ist ein Zehntel der Summe aller Einträge, nicht die Summe der
+ * einzelnen Zehntel: Bundessteuer und Staatssteuer sind Teile einer Rechnung,
+ * Prämien und Franchise Teile derselben Kosten. Ein Jahr taucht auf, sobald
+ * es Einträge hat oder eine Zahlung etwas daraus verrechnet hat – auch wenn
+ * seine Einträge danach gelöscht wurden.
+ */
+function computeDeductionYears(
+  entries: readonly { year: number; label: string; amountCents: number }[],
+  credits: readonly { year: number; amountCents: number }[],
+): DeductionYearFigures[] {
+  const years = new Map<number, { totalCents: number; appliedCents: number; labels: string[] }>()
+  const yearOf = (year: number) => {
+    let figures = years.get(year)
+    if (!figures) {
+      figures = { totalCents: 0, appliedCents: 0, labels: [] }
+      years.set(year, figures)
+    }
+    return figures
+  }
+
+  for (const entry of entries) {
+    const figures = yearOf(entry.year)
+    figures.totalCents += entry.amountCents
+    const label = entry.label.trim()
+    if (label) figures.labels.push(label)
+  }
+  for (const credit of credits) yearOf(credit.year).appliedCents += credit.amountCents
+
+  return [...years]
+    .sort(([a], [b]) => a - b)
+    .map(([year, figures]) => {
+      const creditCents = deductionCreditFor(figures.totalCents)
+      return {
+        year,
+        totalCents: figures.totalCents,
+        creditCents,
+        appliedCents: figures.appliedCents,
+        openCents: Math.max(0, creditCents - figures.appliedCents),
+        labels: figures.labels,
+      }
+    })
+}
+
+/**
+ * Die Jahre der Krankenkasse, das älteste zuerst – gerechnet wie die
+ * Steuerjahre (siehe `computeDeductionYears`).
+ */
+export function computeHealthInsuranceYears(
+  entries: readonly Pick<HealthInsuranceEntry, 'year' | 'label' | 'amountCents'>[],
+  credits: readonly HealthInsuranceCredit[],
+): HealthInsuranceYearFigures[] {
+  return computeDeductionYears(entries, credits)
+}
+
+/**
+ * Ein Steuerjahr: was an Steuern anfiel und was davon verrechnet ist.
+ *
+ * Dieselben Zahlen wie `DeductionYearFigures`, nur heisst die Summe hier
+ * `taxCents` – unter diesem Namen liest sie die App, seit es Steuerjahre gibt.
+ */
 export interface TaxYearFigures {
   year: number
   /** Die Summe seiner Einträge. */
@@ -363,51 +535,18 @@ export interface TaxYearFigures {
 /**
  * Stellt die Steuerjahre nebeneinander, das älteste zuerst.
  *
- * Die Steuern eines Jahres stehen meist erst im nächsten fest. Das Guthaben
- * gehört deshalb dem Steuerjahr und nicht dem Jahr der Zahlung: Eine Zahlung
- * im März 2026 darf verrechnen, was 2025 an Steuern anfiel – und was sie
- * davon nimmt, fehlt danach bei 2025 und nirgends sonst.
- *
- * Verrechenbar ist ein Zehntel der Summe aller Einträge, nicht die Summe der
- * einzelnen Zehntel: Bundessteuer und Staatssteuer sind Teile einer Rechnung.
- * Ein Jahr taucht auf, sobald es Einträge hat oder eine Zahlung etwas daraus
- * verrechnet hat – auch wenn seine Einträge danach gelöscht wurden.
+ * Die Steuern eines Jahres stehen meist erst im nächsten fest – darum gehört
+ * das Guthaben dem Steuerjahr. Gerechnet wird wie bei der Krankenkasse,
+ * siehe `computeDeductionYears`.
  */
 export function computeTaxYears(
   entries: readonly Pick<TaxEntry, 'year' | 'label' | 'amountCents'>[],
   credits: readonly TaxCredit[],
 ): TaxYearFigures[] {
-  const years = new Map<number, { taxCents: number; appliedCents: number; labels: string[] }>()
-  const yearOf = (year: number) => {
-    let figures = years.get(year)
-    if (!figures) {
-      figures = { taxCents: 0, appliedCents: 0, labels: [] }
-      years.set(year, figures)
-    }
-    return figures
-  }
-
-  for (const entry of entries) {
-    const figures = yearOf(entry.year)
-    figures.taxCents += entry.amountCents
-    const label = entry.label.trim()
-    if (label) figures.labels.push(label)
-  }
-  for (const credit of credits) yearOf(credit.taxYear).appliedCents += credit.amountCents
-
-  return [...years]
-    .sort(([a], [b]) => a - b)
-    .map(([year, figures]) => {
-      const creditCents = taxCreditFor(figures.taxCents)
-      return {
-        year,
-        taxCents: figures.taxCents,
-        creditCents,
-        appliedCents: figures.appliedCents,
-        openCents: Math.max(0, creditCents - figures.appliedCents),
-        labels: figures.labels,
-      }
-    })
+  return computeDeductionYears(
+    entries,
+    credits.map((credit) => ({ year: credit.taxYear, amountCents: credit.amountCents })),
+  ).map(({ totalCents, ...figures }) => ({ ...figures, taxCents: totalCents }))
 }
 
 // ------------------------------------------------------- Rechnung je Zahlung
@@ -423,6 +562,10 @@ export interface PaymentDraft {
    * weggelassen heisst: aus allen mit offenem Rest, das älteste zuerst.
    */
   taxYears?: readonly number[]
+  /** Was an Guthaben aus der Krankenkasse verrechnet werden soll – wird gedeckelt. */
+  healthInsuranceAppliedCents?: number
+  /** Die angehakten Jahre der Krankenkasse – leer oder weggelassen wie bei `taxYears`. */
+  healthInsuranceYears?: readonly number[]
 }
 
 export interface PaymentFigures {
@@ -440,9 +583,20 @@ export interface PaymentFigures {
   taxAppliedCents: number
   /** Woher das Verrechnete stammt – je Steuerjahr, das älteste zuerst. */
   taxCredits: TaxCredit[]
+  /** Was in den gewählten Jahren der Krankenkasse noch an Guthaben offen ist. */
+  availableHealthInsuranceCreditCents: number
+  /**
+   * So viel Guthaben aus der Krankenkasse lässt sich hier höchstens
+   * verrechnen: nach den Steuern, mit dem, was die Zahlung dann noch trägt.
+   */
+  maxHealthInsuranceCreditCents: number
+  /** Was aus der Krankenkasse tatsächlich verrechnet wird: der Wunsch, gedeckelt. */
+  healthInsuranceAppliedCents: number
+  /** Woher das Verrechnete stammt – je Jahr der Krankenkasse, das älteste zuerst. */
+  healthInsuranceCredits: HealthInsuranceCredit[]
   /** Fastopfer je Monat mal Anzahl Monate. */
   fastOfferingCents: number
-  /** Der Zehnte, wie er einbezahlt wird: nach Abzug des Guthabens. */
+  /** Der Zehnte, wie er einbezahlt wird: nach Abzug des Guthabens aus Steuern und Krankenkasse. */
   netTithingCents: number
   /** Was insgesamt zu überweisen ist. */
   totalCents: number
@@ -457,12 +611,19 @@ export interface PaymentFigures {
  * gleich gedeckelt statt einmal abgewiesen und einmal übernommen.
  *
  * `taxYears` sind die Steuerjahre, wie `computeTaxYears` sie liefert – mit
- * dem, was in jedem noch offen ist.
+ * dem, was in jedem noch offen ist. `healthInsuranceYears` dasselbe für
+ * die Krankenkasse, aus `computeHealthInsuranceYears`.
+ *
+ * Beide zusammen verrechnen höchstens den Zehnten dieser Zahlung. Reicht er
+ * nicht für alles, kommen sie in der Reihenfolge des Fensters dran: zuerst
+ * die Steuern, dann die Krankenkasse mit dem, was übrig bleibt. Was die
+ * Zahlung nicht mehr trägt, bleibt in seinem Jahr stehen.
  */
 export function computePayment(
   entries: readonly IncomeEntry[],
   draft: PaymentDraft,
-  taxYears: readonly Pick<TaxYearFigures, 'year' | 'openCents'>[],
+  taxYears: readonly Pick<DeductionYearFigures, 'year' | 'openCents'>[],
+  healthInsuranceYears: readonly Pick<DeductionYearFigures, 'year' | 'openCents'>[] = [],
 ): PaymentFigures {
   const months = normalizeMonths(draft.months)
   const chosen = new Set(months)
@@ -472,46 +633,78 @@ export function computePayment(
     .reduce((sum, entry) => sum + entry.amountCents, 0)
   const tithingCents = Math.round(incomeCents * TITHING_RATE)
 
-  // Das Guthaben stammt aus den angehakten Steuerjahren – oder, ist keines
-  // angehakt, aus allen mit offenem Rest. Das älteste kommt zuerst dran: Es
-  // wartet am längsten, und ein Betrag von Hand soll kein junges Jahr
-  // anbrechen, während ein altes offen bleibt.
-  const picked = new Set(draft.taxYears ?? [])
-  const sources = taxYears
-    .filter((tax) => tax.openCents > 0 && (picked.size === 0 || picked.has(tax.year)))
-    .sort((a, b) => a.year - b.year)
-  const availableTaxCreditCents = sources.reduce((sum, tax) => sum + tax.openCents, 0)
+  const tax = drawCredit(taxYears, draft.taxYears, draft.taxAppliedCents, tithingCents)
+  const healthInsurance = drawCredit(
+    healthInsuranceYears,
+    draft.healthInsuranceYears,
+    draft.healthInsuranceAppliedCents ?? 0,
+    tithingCents - tax.appliedCents,
+  )
 
-  // Verrechnet werden kann nur, was noch an Guthaben da ist – und höchstens
-  // so viel, wie diese Zahlung an Zehnten trägt. Ein Rest bleibt stehen und
-  // wartet auf die nächste Zahlung; ein negativer Beleg wäre keine Zahlung.
-  const maxTaxCreditCents = Math.min(availableTaxCreditCents, tithingCents)
-  const taxAppliedCents = Math.min(Math.max(0, draft.taxAppliedCents), maxTaxCreditCents)
-
-  const taxCredits: TaxCredit[] = []
-  let rest = taxAppliedCents
-  for (const source of sources) {
-    if (rest === 0) break
-    const amountCents = Math.min(rest, source.openCents)
-    taxCredits.push({ taxYear: source.year, amountCents })
-    rest -= amountCents
-  }
-
-  const netTithingCents = tithingCents - taxAppliedCents
+  const netTithingCents = tithingCents - tax.appliedCents - healthInsurance.appliedCents
   const fastOfferingCents = Math.max(0, draft.fastOfferingPerMonthCents) * months.length
 
   return {
     months,
     incomeCents,
     tithingCents,
-    availableTaxCreditCents,
-    maxTaxCreditCents,
-    taxAppliedCents,
-    taxCredits,
+    availableTaxCreditCents: tax.availableCents,
+    maxTaxCreditCents: tax.maxCents,
+    taxAppliedCents: tax.appliedCents,
+    taxCredits: tax.parts.map((part) => ({ taxYear: part.year, amountCents: part.amountCents })),
+    availableHealthInsuranceCreditCents: healthInsurance.availableCents,
+    maxHealthInsuranceCreditCents: healthInsurance.maxCents,
+    healthInsuranceAppliedCents: healthInsurance.appliedCents,
+    healthInsuranceCredits: healthInsurance.parts,
     fastOfferingCents,
     netTithingCents,
     totalCents: netTithingCents + fastOfferingCents,
   }
+}
+
+/**
+ * Nimmt Guthaben aus den Jahren eines Abzugs – den Steuern oder der
+ * Krankenkasse – und sagt, aus welchem Jahr wie viel.
+ *
+ * Das Guthaben stammt aus den angehakten Jahren – oder, ist keines angehakt,
+ * aus allen mit offenem Rest. Das älteste kommt zuerst dran: Es wartet am
+ * längsten, und ein Betrag von Hand soll kein junges Jahr anbrechen, während
+ * ein altes offen bleibt.
+ *
+ * Verrechnet werden kann nur, was noch an Guthaben da ist – und höchstens
+ * `capCents`, was die Zahlung an Zehnten trägt. Ein Rest bleibt stehen und
+ * wartet auf die nächste Zahlung; ein negativer Beleg wäre keine Zahlung.
+ */
+function drawCredit(
+  years: readonly Pick<DeductionYearFigures, 'year' | 'openCents'>[],
+  pickedYears: readonly number[] | undefined,
+  wishCents: number,
+  capCents: number,
+): {
+  availableCents: number
+  maxCents: number
+  appliedCents: number
+  parts: { year: number; amountCents: number }[]
+} {
+  const picked = new Set(pickedYears ?? [])
+  const sources = years
+    .filter((year) => year.openCents > 0 && (picked.size === 0 || picked.has(year.year)))
+    .sort((a, b) => a.year - b.year)
+  const availableCents = sources.reduce((sum, year) => sum + year.openCents, 0)
+
+  const maxCents = Math.max(0, Math.min(availableCents, capCents))
+  const appliedCents = Math.min(Math.max(0, wishCents), maxCents)
+
+  const parts: { year: number; amountCents: number }[] = []
+  let rest = appliedCents
+  for (const source of sources) {
+    if (rest === 0) break
+    const amountCents = Math.min(rest, source.openCents)
+    parts.push({ year: source.year, amountCents })
+    rest -= amountCents
+  }
+
+  return { availableCents, maxCents, appliedCents, parts }
 }
 
 /** Monate aufsteigend, ohne Doppel und ohne Unmögliches. */

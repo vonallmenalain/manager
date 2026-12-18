@@ -1,15 +1,14 @@
 import {
   computePayment,
+  deductionCreditFor,
   DONATION_LABELS,
   formatAmount,
   monthListLabel,
   monthName,
   parseAmountToCents,
-  taxCreditFor,
   type Donation,
   type IncomeEntry,
   type MonthFigures,
-  type TaxYearFigures,
 } from '@manager/shared'
 import { type FormEvent, type ReactNode, useMemo, useState } from 'react'
 
@@ -23,6 +22,7 @@ import {
   useDeleteDonation,
   useFinanceYear,
   useSaveFinanceMonth,
+  useSaveHealthInsurance,
   useSaveTaxes,
 } from '../lib/finance'
 
@@ -69,9 +69,12 @@ export function Finance() {
             <Button variant="secondary" onClick={() => setSheet({ kind: 'steuern' })}>
               Steuern
             </Button>
+            <Button variant="secondary" onClick={() => setSheet({ kind: 'krankenkasse' })}>
+              Krankenkasse
+            </Button>
             <a
               href={`${API_BASE}/api/finanzen/${year}/export.csv`}
-              className="inline-flex min-h-12 items-center justify-center rounded-xl border border-slate-300 bg-white px-5 text-base font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              className="col-span-2 inline-flex min-h-12 items-center justify-center rounded-xl border border-slate-300 bg-white px-5 text-base font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
             >
               CSV laden
             </a>
@@ -95,11 +98,20 @@ export function Finance() {
       {data && sheet?.kind === 'steuern' ? (
         <TaxEditor data={data} onClose={() => setSheet(null)} />
       ) : null}
+
+      {data && sheet?.kind === 'krankenkasse' ? (
+        <HealthInsuranceEditor data={data} onClose={() => setSheet(null)} />
+      ) : null}
     </div>
   )
 }
 
-type SheetState = null | { kind: 'monat'; month: number } | { kind: 'zahlung' } | { kind: 'steuern' }
+type SheetState =
+  | null
+  | { kind: 'monat'; month: number }
+  | { kind: 'zahlung' }
+  | { kind: 'steuern' }
+  | { kind: 'krankenkasse' }
 
 function YearPicker({ year, onChange }: { year: number; onChange: (year: number) => void }) {
   return (
@@ -127,13 +139,17 @@ function YearPicker({ year, onChange }: { year: number; onChange: (year: number)
  * Die Kachel, wegen der man den Bildschirm öffnet – und deshalb ganz oben.
  *
  * Sie beantwortet die ganze Abrechnung in einer Spalte: Was kam herein, was
- * wurde an Steuern verrechnet, was ist davon der Zehnte, was ist bezahlt, was
- * bleibt offen.
+ * ist davon der Zehnte, was wurde an Steuern und Krankenkasse verrechnet, was
+ * ist bezahlt, was bleibt offen.
  */
 function StatusCard({ data, onPay }: { data: FinanceYear; onPay: () => void }) {
   const { figures } = data
   const steuerjahr = data.taxYears.find((tax) => tax.year === data.year)
   const andereOffen = data.taxYears.filter((tax) => tax.year !== data.year && tax.openCents > 0)
+  const kassenjahr = data.healthInsuranceYears.find((kasse) => kasse.year === data.year)
+  const andereKassenOffen = data.healthInsuranceYears.filter(
+    (kasse) => kasse.year !== data.year && kasse.openCents > 0,
+  )
 
   return (
     <section className="rounded-2xl bg-brand-800 p-4 text-white">
@@ -151,6 +167,11 @@ function StatusCard({ data, onPay }: { data: FinanceYear; onPay: () => void }) {
         <Row label="Einkommen" value={figures.totalIncomeCents} tone="soft" />
         <Row label="Zehnter (10 %)" value={figures.owedTithingCents} />
         <Row label="− Steuern verrechnet" value={figures.taxCreditAppliedCents} tone="soft" />
+        <Row
+          label="− Krankenkasse verrechnet"
+          value={figures.healthInsuranceCreditAppliedCents}
+          tone="soft"
+        />
         <Row label="− bereits bezahlt" value={figures.paidTithingCents} tone="soft" />
         <Row label="= offen" value={figures.openTithingCents} />
       </dl>
@@ -164,10 +185,24 @@ function StatusCard({ data, onPay }: { data: FinanceYear; onPay: () => void }) {
               .map((tax) => `${tax.year} CHF ${formatAmount(tax.openCents)}`)
               .join(', ')}.`
           : ''}
-        {figures.paidFastOfferingCents > 0
-          ? ` Fastopfer bezahlt: CHF ${formatAmount(figures.paidFastOfferingCents)}.`
+      </p>
+
+      <p className="mt-1 text-xs text-white/70">
+        {figures.healthInsuranceTotalCents > 0
+          ? `Krankenkasse ${data.year} CHF ${formatAmount(figures.healthInsuranceTotalCents)}, davon verrechenbar CHF ${formatAmount(figures.healthInsuranceCreditTotalCents)} (10 %): CHF ${formatAmount(kassenjahr?.appliedCents ?? 0)} verrechnet, CHF ${formatAmount(figures.healthInsuranceCreditOpenCents)} noch offen.`
+          : `Für ${data.year} ist noch keine Krankenkasse hinterlegt – unter „Krankenkasse" eintragen.`}
+        {andereKassenOffen.length > 0
+          ? ` Aus anderen Jahren noch zu verrechnen: ${andereKassenOffen
+              .map((kasse) => `${kasse.year} CHF ${formatAmount(kasse.openCents)}`)
+              .join(', ')}.`
           : ''}
       </p>
+
+      {figures.paidFastOfferingCents > 0 ? (
+        <p className="mt-1 text-xs text-white/70">
+          Fastopfer bezahlt: CHF {formatAmount(figures.paidFastOfferingCents)}.
+        </p>
+      ) : null}
 
       <p className="mt-1 text-xs text-white/70">
         {figures.settledMonths.length === 0
@@ -270,8 +305,7 @@ function Payments({ data, year }: { data: FinanceYear; year: number }) {
                   : ''}
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                {formatDate(donation.paidOn)}
-                {donation.taxAppliedCents > 0 ? ` · ${taxAppliedLabel(donation)}` : ''}
+                {[formatDate(donation.paidOn), ...appliedLabels(donation)].join(' · ')}
               </p>
             </div>
             <span className="shrink-0 font-semibold tabular-nums">
@@ -298,10 +332,25 @@ function formatDate(iso: string): string {
   return day && month && year ? `${day}.${month}.${year}` : iso
 }
 
-/** „Steuern 2025: 1'200.00 verrechnet" – samt den Steuerjahren, aus denen es stammt. */
-function taxAppliedLabel(donation: Donation): string {
-  const jahre = yearListLabel(donation.taxCredits.map((credit) => credit.taxYear))
-  return `Steuern ${jahre ? `${jahre}: ` : ''}${formatAmount(donation.taxAppliedCents)} verrechnet`
+/**
+ * „Steuern 2025: 1'200.00 verrechnet", „Krankenkasse 2025: 600.00 verrechnet"
+ * – samt den Jahren, aus denen es stammt. Nur, was die Zahlung verrechnet hat.
+ */
+function appliedLabels(donation: Donation): string[] {
+  const teile: string[] = []
+  if (donation.taxAppliedCents > 0) {
+    const jahre = yearListLabel(donation.taxCredits.map((credit) => credit.taxYear))
+    teile.push(
+      `Steuern ${jahre ? `${jahre}: ` : ''}${formatAmount(donation.taxAppliedCents)} verrechnet`,
+    )
+  }
+  if (donation.healthInsuranceAppliedCents > 0) {
+    const jahre = yearListLabel(donation.healthInsuranceCredits.map((credit) => credit.year))
+    teile.push(
+      `Krankenkasse ${jahre ? `${jahre}: ` : ''}${formatAmount(donation.healthInsuranceAppliedCents)} verrechnet`,
+    )
+  }
+  return teile
 }
 
 /** Jahre so, wie man sie ausspricht: „2025", „2024 und 2025", „2023, 2024 und 2025". */
@@ -572,15 +621,15 @@ function computeMonth(entries: readonly IncomeEntry[], month: number): MonthFigu
  * sich daraus.
  *
  * Eingegeben wird nur, was man wirklich weiss: welche Monate abgerechnet
- * werden, wie hoch das Fastopfer je Monat ist, wie viel Steuerguthaben
- * verrechnet wird und wann bezahlt wurde. Der Zehnte steht nicht zur Eingabe:
- * Er ist ein Zehntel des erfassten Einkommens dieser Monate, und ein Feld
- * dafür wäre bloss eine Gelegenheit, sich zu vertippen.
+ * werden, wie hoch das Fastopfer je Monat ist, wie viel Guthaben aus Steuern
+ * und Krankenkasse verrechnet wird und wann bezahlt wurde. Der Zehnte steht
+ * nicht zur Eingabe: Er ist ein Zehntel des erfassten Einkommens dieser
+ * Monate, und ein Feld dafür wäre bloss eine Gelegenheit, sich zu vertippen.
  *
- * Die Steuern lassen sich auf zwei Arten verrechnen: ein Steuerjahr anhaken,
- * dann steht sein ganzes offenes Guthaben im Feld – oder einen Betrag von Hand
- * eintragen, der dann aus dem ältesten offenen Jahr zuerst kommt. Ein Betrag
- * bei angehakten Jahren bleibt in diesen Jahren.
+ * Steuern und Krankenkasse lassen sich je auf zwei Arten verrechnen: ein Jahr
+ * anhaken, dann steht sein ganzes offenes Guthaben im Feld – oder einen
+ * Betrag von Hand eintragen, der dann aus dem ältesten offenen Jahr zuerst
+ * kommt. Ein Betrag bei angehakten Jahren bleibt in diesen Jahren.
  *
  * Als Einziges hier ohne Autospeichern: Eine Zahlung ist ein Ereignis, kein
  * Text, an dem man arbeitet. Würde beim Tippen gespeichert, entstünde für
@@ -596,12 +645,15 @@ function PaymentEditor({ data, onClose }: { data: FinanceYear; onClose: () => vo
   const [fastOffering, setFastOffering] = useState('')
   const [tax, setTax] = useState('')
   const [taxYears, setTaxYears] = useState<number[]>([])
+  const [kasse, setKasse] = useState('')
+  const [kassenJahre, setKassenJahre] = useState<number[]>([])
   const [paidOn, setPaidOn] = useState(() => new Date().toISOString().slice(0, 10))
   const [error, setError] = useState<string | null>(null)
 
   const fastCents = readAmount(fastOffering)
   const taxCents = readAmount(tax)
-  const lesbar = fastCents !== 'fehler' && taxCents !== 'fehler'
+  const kassenCents = readAmount(kasse)
+  const lesbar = fastCents !== 'fehler' && taxCents !== 'fehler' && kassenCents !== 'fehler'
 
   /**
    * Die Vorschau – gerechnet mit derselben Funktion, die gleich danach auf
@@ -616,14 +668,29 @@ function PaymentEditor({ data, onClose }: { data: FinanceYear; onClose: () => vo
           fastOfferingPerMonthCents: fastCents === 'fehler' ? 0 : (fastCents ?? 0),
           taxAppliedCents: taxCents === 'fehler' ? 0 : (taxCents ?? 0),
           taxYears,
+          healthInsuranceAppliedCents: kassenCents === 'fehler' ? 0 : (kassenCents ?? 0),
+          healthInsuranceYears: kassenJahre,
         },
         data.taxYears,
+        data.healthInsuranceYears,
       ),
-    [data.entries, months, fastCents, taxCents, taxYears, data.taxYears],
+    [
+      data.entries,
+      months,
+      fastCents,
+      taxCents,
+      taxYears,
+      kassenCents,
+      kassenJahre,
+      data.taxYears,
+      data.healthInsuranceYears,
+    ],
   )
 
   /** Die Steuerjahre, in denen noch etwas zu verrechnen ist – das älteste zuerst. */
   const offeneJahre = data.taxYears.filter((steuerjahr) => steuerjahr.openCents > 0)
+  /** Dasselbe für die Krankenkasse. */
+  const offeneKassenJahre = data.healthInsuranceYears.filter((jahr) => jahr.openCents > 0)
 
   function toggleMonth(month: number) {
     setMonths((current) =>
@@ -637,15 +704,16 @@ function PaymentEditor({ data, onClose }: { data: FinanceYear; onClose: () => vo
    * Betrag – er kommt dann weiter aus den angehakten Jahren.
    */
   function toggleTaxYear(year: number) {
-    const next = taxYears.includes(year)
-      ? taxYears.filter((item) => item !== year)
-      : [...taxYears, year]
-    const summe = offeneJahre
-      .filter((steuerjahr) => next.includes(steuerjahr.year))
-      .reduce((total, steuerjahr) => total + steuerjahr.openCents, 0)
-
+    const next = toggleYear(taxYears, year)
     setTaxYears(next)
-    setTax(summe > 0 ? formatAmount(summe) : '')
+    setTax(openSumLabel(offeneJahre, next))
+  }
+
+  /** Dasselbe für ein Jahr der Krankenkasse. */
+  function toggleKassenJahr(year: number) {
+    const next = toggleYear(kassenJahre, year)
+    setKassenJahre(next)
+    setKasse(openSumLabel(offeneKassenJahre, next))
   }
 
   function handleSubmit(event: FormEvent) {
@@ -663,13 +731,16 @@ function PaymentEditor({ data, onClose }: { data: FinanceYear; onClose: () => vo
     add.mutate(
       {
         months: rechnung.months,
-        // Nach der Prüfung oben sind beide Felder lesbar; leer heisst 0.
+        // Nach der Prüfung oben sind alle Felder lesbar; leer heisst 0.
         fastOfferingPerMonthCents: fastCents ?? 0,
         taxAppliedCents: rechnung.taxAppliedCents,
         // Die Auswahl so, wie sie angehakt ist: Auch ein Jahr, das inzwischen
         // aufgebraucht ist, gehört dazu. Fiele es weg, wäre die Liste leer –
-        // und leer hiesse beim Server „aus allen Jahren".
+        // und leer hiesse beim Server „aus allen Jahren". Gleich bei der
+        // Krankenkasse.
         taxYears,
+        healthInsuranceAppliedCents: rechnung.healthInsuranceAppliedCents,
+        healthInsuranceYears: kassenJahre,
         paidOn,
       },
       { onSuccess: onClose },
@@ -750,8 +821,10 @@ function PaymentEditor({ data, onClose }: { data: FinanceYear; onClose: () => vo
               aria-label="Steuerjahre, die noch nicht verrechnet sind"
             >
               {offeneJahre.map((steuerjahr) => (
-                <TaxYearCheck
+                <DeductionYearCheck
                   key={steuerjahr.year}
+                  titel={`Steuern ${steuerjahr.year}`}
+                  totalCents={steuerjahr.taxCents}
                   figures={steuerjahr}
                   checked={taxYears.includes(steuerjahr.year)}
                   onToggle={() => toggleTaxYear(steuerjahr.year)}
@@ -761,12 +834,61 @@ function PaymentEditor({ data, onClose }: { data: FinanceYear; onClose: () => vo
           ) : null}
 
           <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
-            {taxHint({
-              data,
-              rechnung,
+            {creditHint({
+              abzug: 'steuern',
+              anteil: {
+                availableCents: rechnung.availableTaxCreditCents,
+                maxCents: rechnung.maxTaxCreditCents,
+                appliedCents: rechnung.taxAppliedCents,
+                credits: rechnung.taxCredits.map((credit) => ({
+                  year: credit.taxYear,
+                  amountCents: credit.amountCents,
+                })),
+              },
               wunschCents: taxCents === 'fehler' ? 0 : (taxCents ?? 0),
               angehakt: taxYears.length > 0,
               offen: offeneJahre.length > 0,
+              hinterlegt: data.taxYears.some((steuerjahr) => steuerjahr.taxCents > 0),
+              nachSteuern: false,
+            })}
+          </p>
+        </div>
+
+        <div>
+          <AmountField label="Krankenkasse verrechnen" value={kasse} onChange={setKasse} />
+
+          {offeneKassenJahre.length > 0 ? (
+            <ul
+              className="mt-2 space-y-1.5"
+              aria-label="Jahre der Krankenkasse, die noch nicht verrechnet sind"
+            >
+              {offeneKassenJahre.map((jahr) => (
+                <DeductionYearCheck
+                  key={jahr.year}
+                  titel={`Krankenkasse ${jahr.year}`}
+                  totalCents={jahr.totalCents}
+                  figures={jahr}
+                  checked={kassenJahre.includes(jahr.year)}
+                  onToggle={() => toggleKassenJahr(jahr.year)}
+                />
+              ))}
+            </ul>
+          ) : null}
+
+          <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+            {creditHint({
+              abzug: 'krankenkasse',
+              anteil: {
+                availableCents: rechnung.availableHealthInsuranceCreditCents,
+                maxCents: rechnung.maxHealthInsuranceCreditCents,
+                appliedCents: rechnung.healthInsuranceAppliedCents,
+                credits: rechnung.healthInsuranceCredits,
+              },
+              wunschCents: kassenCents === 'fehler' ? 0 : (kassenCents ?? 0),
+              angehakt: kassenJahre.length > 0,
+              offen: offeneKassenJahre.length > 0,
+              hinterlegt: data.healthInsuranceYears.some((jahr) => jahr.totalCents > 0),
+              nachSteuern: rechnung.taxAppliedCents > 0,
             })}
           </p>
         </div>
@@ -785,28 +907,66 @@ function PaymentEditor({ data, onClose }: { data: FinanceYear; onClose: () => vo
   )
 }
 
+/** Ein Jahr mehr oder weniger in der Auswahl. */
+function toggleYear(years: readonly number[], year: number): number[] {
+  return years.includes(year) ? years.filter((item) => item !== year) : [...years, year]
+}
+
+/** Was die angehakten Jahre zusammen noch offen haben – fürs Feld, leer bei nichts. */
+function openSumLabel(
+  offene: readonly { year: number; openCents: number }[],
+  angehakt: readonly number[],
+): string {
+  const summe = offene
+    .filter((jahr) => angehakt.includes(jahr.year))
+    .reduce((total, jahr) => total + jahr.openCents, 0)
+  return summe > 0 ? formatAmount(summe) : ''
+}
+
+/** Was eine Zahlung aus einem Abzug nimmt – so, wie `creditHint` es braucht. */
+interface CreditShare {
+  availableCents: number
+  maxCents: number
+  appliedCents: number
+  credits: readonly { year: number; amountCents: number }[]
+}
+
+const ABZUG_TEXTE = {
+  steuern: {
+    verrechnet: 'Alle hinterlegten Steuern sind verrechnet.',
+    leer: 'Noch keine Steuern hinterlegt – unter „Steuern" eintragen.',
+  },
+  krankenkasse: {
+    verrechnet: 'Alle hinterlegten Kosten der Krankenkasse sind verrechnet.',
+    leer: 'Noch keine Krankenkasse hinterlegt – unter „Krankenkasse" eintragen.',
+  },
+} as const
+
 /**
- * Was unter den Steuerjahren steht: woher das Verrechnete stammt, und warum
- * es weniger ist als eingetragen, wenn es gedeckelt wurde.
+ * Was unter den Jahren der Steuern oder der Krankenkasse steht: woher das
+ * Verrechnete stammt, und warum es weniger ist als eingetragen, wenn es
+ * gedeckelt wurde.
  */
-function taxHint({
-  data,
-  rechnung,
+function creditHint({
+  abzug,
+  anteil,
   wunschCents,
   angehakt,
   offen,
+  hinterlegt,
+  nachSteuern,
 }: {
-  data: FinanceYear
-  rechnung: ReturnType<typeof computePayment>
+  abzug: keyof typeof ABZUG_TEXTE
+  anteil: CreditShare
   wunschCents: number
   angehakt: boolean
   offen: boolean
+  /** Ob überhaupt etwas hinterlegt ist, auch schon ganz verrechnet. */
+  hinterlegt: boolean
+  /** Ob die Steuern schon einen Teil dessen nehmen, was die Zahlung trägt. */
+  nachSteuern: boolean
 }): string {
-  if (!offen) {
-    return data.taxYears.some((steuerjahr) => steuerjahr.taxCents > 0)
-      ? 'Alle hinterlegten Steuern sind verrechnet.'
-      : 'Noch keine Steuern hinterlegt – unter „Steuern" eintragen.'
-  }
+  if (!offen) return hinterlegt ? ABZUG_TEXTE[abzug].verrechnet : ABZUG_TEXTE[abzug].leer
   if (wunschCents === 0) {
     return 'Ein Jahr anhaken verrechnet alles, was dort noch offen ist. Ein Betrag von Hand kommt aus dem ältesten Jahr zuerst.'
   }
@@ -815,9 +975,9 @@ function taxHint({
 
   // Mit angehakten Jahren sagen die Häkchen schon, woher es kommt. Von Hand
   // wählt die App das Jahr – das soll man sehen, bevor man bezahlt.
-  if (!angehakt && rechnung.taxCredits.length > 0) {
-    const teile = rechnung.taxCredits.map(
-      (credit) => `${credit.taxYear} (CHF ${formatAmount(credit.amountCents)})`,
+  if (!angehakt && anteil.credits.length > 0) {
+    const teile = anteil.credits.map(
+      (credit) => `${credit.year} (CHF ${formatAmount(credit.amountCents)})`,
     )
     const letzter = teile.pop()
     saetze.push(
@@ -825,32 +985,42 @@ function taxHint({
     )
   }
 
-  if (wunschCents > rechnung.taxAppliedCents) {
+  if (wunschCents > anteil.appliedCents) {
     saetze.push(
-      rechnung.tithingCents < rechnung.availableTaxCreditCents
-        ? `Diese Zahlung trägt höchstens CHF ${formatAmount(rechnung.maxTaxCreditCents)} – der Rest bleibt für die nächste stehen.`
+      anteil.maxCents < anteil.availableCents
+        ? nachSteuern && anteil.maxCents === 0
+          ? 'Die Steuern nehmen schon den ganzen Zehnten dieser Zahlung – der Betrag bleibt für die nächste stehen.'
+          : `Diese Zahlung trägt ${nachSteuern ? 'nach den Steuern ' : ''}höchstens CHF ${formatAmount(anteil.maxCents)} – der Rest bleibt für die nächste stehen.`
         : angehakt
-          ? `In den angehakten Jahren sind nur CHF ${formatAmount(rechnung.availableTaxCreditCents)} offen.`
-          : `Offen sind insgesamt nur CHF ${formatAmount(rechnung.availableTaxCreditCents)}.`,
+          ? `In den angehakten Jahren sind nur CHF ${formatAmount(anteil.availableCents)} offen.`
+          : `Offen sind insgesamt nur CHF ${formatAmount(anteil.availableCents)}.`,
     )
   }
 
   return saetze.join(' ')
 }
 
-/** Ein Steuerjahr zum Anhaken: woraus es besteht und was davon noch offen ist. */
-function TaxYearCheck({
+/**
+ * Ein Jahr der Steuern oder der Krankenkasse zum Anhaken: woraus es besteht
+ * und was davon noch offen ist.
+ */
+function DeductionYearCheck({
+  titel,
+  totalCents,
   figures,
   checked,
   onToggle,
 }: {
-  figures: TaxYearFigures
+  titel: string
+  /** Die Summe der Einträge – wovon die 10 % gerechnet sind. */
+  totalCents: number
+  figures: { labels: readonly string[]; appliedCents: number; openCents: number }
   checked: boolean
   onToggle: () => void
 }) {
   const herkunft = [
     figures.labels.join(', '),
-    `10 % von ${formatAmount(figures.taxCents)}`,
+    `10 % von ${formatAmount(totalCents)}`,
     figures.appliedCents > 0 ? `${formatAmount(figures.appliedCents)} schon verrechnet` : '',
   ]
     .filter(Boolean)
@@ -866,7 +1036,7 @@ function TaxYearCheck({
           className="size-5 shrink-0 accent-brand-700"
         />
         <span className="min-w-0 flex-1">
-          <span className="block font-medium">Steuern {figures.year}</span>
+          <span className="block font-medium">{titel}</span>
           {/* Umbrechen statt abschneiden: Hier steht, wovon die 10 % gerechnet
               sind. Und eine Zeile ohne Umbruch machte das Fenster breiter als
               den Bildschirm – das Raster des Fensters richtet sich nach ihr. */}
@@ -950,6 +1120,15 @@ function PaymentSummary({
           tone="soft"
         />
         <Row
+          label={
+            rechnung.healthInsuranceCredits.length > 0
+              ? `− Krankenkasse ${yearListLabel(rechnung.healthInsuranceCredits.map((credit) => credit.year))} verrechnet`
+              : '− Krankenkasse verrechnet'
+          }
+          value={rechnung.healthInsuranceAppliedCents}
+          tone="soft"
+        />
+        <Row
           label={jeMonat > 0 ? `Fastopfer (${monatsWort} × ${formatAmount(jeMonat)})` : 'Fastopfer'}
           value={rechnung.fastOfferingCents}
           tone="soft"
@@ -959,8 +1138,8 @@ function PaymentSummary({
   )
 }
 
-/** Eine Zeile im Fenster „Steuern", so wie sie getippt wird. */
-interface TaxRow {
+/** Eine Zeile im Fenster „Steuern" oder „Krankenkasse", so wie sie getippt wird. */
+interface DeductionRow {
   label: string
   amount: string
   /** Eben mit „+ weiterer Betrag" angelegt – bekommt den Cursor. */
@@ -978,14 +1157,91 @@ interface TaxRow {
 function TaxEditor({ data, onClose }: { data: FinanceYear; onClose: () => void }) {
   const save = useSaveTaxes(data.year)
 
-  // Eine Zeile steht immer da: Wer „Steuern" öffnet, will einen Betrag
+  return (
+    <DeductionEditor
+      titel="Steuern"
+      year={data.year}
+      entries={data.taxEntries}
+      appliedCents={data.taxYears.find((tax) => tax.year === data.year)?.appliedCents ?? 0}
+      save={(entries) => save.mutateAsync({ entries })}
+      beispiel="Bundessteuer"
+      zeile="der Steuer"
+      onClose={onClose}
+      hinweise={[
+        'Steuern mindern nicht die Zahlung, sondern das Einkommen, auf das der Zehnte gerechnet wird. Verrechnen lässt sich davon deshalb ein Zehntel – von der Summe aller Beträge dieses Jahres.',
+        'Verrechnet wird beim Erfassen einer Zahlung, ganz oder in Teilen – auch mit einer Zahlung im Jahr danach, wenn die Steuerrechnung erst dann kommt.',
+      ]}
+    />
+  )
+}
+
+/**
+ * Die Kosten der Krankenkasse eines Jahres – gebaut wie die Steuern: ein
+ * Betrag je Zeile, etwa die Prämien und die Franchise, und verrechenbar ist
+ * ein Zehntel ihrer Summe, wann, das entscheidet sich bei der Zahlung.
+ */
+function HealthInsuranceEditor({ data, onClose }: { data: FinanceYear; onClose: () => void }) {
+  const save = useSaveHealthInsurance(data.year)
+
+  return (
+    <DeductionEditor
+      titel="Krankenkasse"
+      year={data.year}
+      entries={data.healthInsuranceEntries}
+      appliedCents={
+        data.healthInsuranceYears.find((kasse) => kasse.year === data.year)?.appliedCents ?? 0
+      }
+      save={(entries) => save.mutateAsync({ entries })}
+      beispiel="Prämien"
+      zeile="des Betrags"
+      onClose={onClose}
+      hinweise={[
+        'Die Kosten der Krankenkasse mindern wie die Steuern nicht die Zahlung, sondern das Einkommen, auf das der Zehnte gerechnet wird. Verrechnen lässt sich davon deshalb ein Zehntel – von der Summe aller Beträge dieses Jahres.',
+        'Verrechnet wird beim Erfassen einer Zahlung, ganz oder in Teilen – auch mit einer Zahlung im Jahr danach.',
+      ]}
+    />
+  )
+}
+
+/**
+ * Das Fenster für die Beträge eines Abzugs – der Steuern oder der
+ * Krankenkasse. Es speichert von selbst, und das Jahr als Ganzes: Was nicht
+ * mehr dasteht, ist gelöscht.
+ */
+function DeductionEditor({
+  titel,
+  year,
+  entries: bestehend,
+  appliedCents: verrechnet,
+  save,
+  beispiel,
+  zeile,
+  hinweise,
+  onClose,
+}: {
+  /** „Steuern" oder „Krankenkasse" – Titel des Fensters und der Summe. */
+  titel: string
+  year: number
+  /** Was schon gespeichert ist, in seiner Reihenfolge. */
+  entries: readonly { label: string; amountCents: number }[]
+  /** Was Zahlungen aus diesem Jahr schon verrechnet haben. */
+  appliedCents: number
+  save: (entries: { label: string; amountCents: number }[]) => Promise<unknown>
+  /** Eine Bezeichnung als Beispiel im leeren Feld. */
+  beispiel: string
+  /** Wie eine Zeile für den Bildschirmleser heisst: „Bezeichnung der Steuer". */
+  zeile: string
+  hinweise: readonly string[]
+  onClose: () => void
+}) {
+  // Eine Zeile steht immer da: Wer das Fenster öffnet, will einen Betrag
   // eintragen und nicht zuerst eine Zeile anlegen.
-  const [rows, setRows] = useState<TaxRow[]>(() => {
-    const bestehend = data.taxEntries.map((entry) => ({
+  const [rows, setRows] = useState<DeductionRow[]>(() => {
+    const zeilen = bestehend.map((entry) => ({
       label: entry.label,
       amount: formatAmount(entry.amountCents),
     }))
-    return bestehend.length > 0 ? bestehend : [{ label: '', amount: '' }]
+    return zeilen.length > 0 ? zeilen : [{ label: '', amount: '' }]
   })
 
   /** Die Zeilen, wie sie gespeichert würden – oder null bei Unlesbarem. */
@@ -995,7 +1251,7 @@ function TaxEditor({ data, onClose }: { data: FinanceYear; onClose: () => void }
     for (const row of rows) {
       const cents = readAmount(row.amount)
       if (cents === 'fehler') return null
-      // Ohne Betrag keine Steuer – eine Bezeichnung allein wird nicht
+      // Ohne Betrag kein Eintrag – eine Bezeichnung allein wird nicht
       // gespeichert. Eine ausdrückliche 0 bleibt, wie beim Einkommen.
       if (cents === null) continue
       result.push({ label: row.label.trim(), amountCents: cents })
@@ -1008,15 +1264,14 @@ function TaxEditor({ data, onClose }: { data: FinanceYear; onClose: () => void }
     { entries },
     async (stand) => {
       if (!stand.entries) return
-      await save.mutateAsync({ entries: stand.entries })
+      await save(stand.entries)
     },
     { savable: (stand) => stand.entries !== null },
   )
 
   const summe = entries?.reduce((total, entry) => total + entry.amountCents, 0) ?? 0
-  const verrechnet = data.taxYears.find((tax) => tax.year === data.year)?.appliedCents ?? 0
 
-  function updateRow(index: number, patch: Partial<TaxRow>) {
+  function updateRow(index: number, patch: Partial<DeductionRow>) {
     setRows((current) => current.map((row, i) => (i === index ? { ...row, ...patch } : row)))
   }
 
@@ -1030,10 +1285,12 @@ function TaxEditor({ data, onClose }: { data: FinanceYear; onClose: () => void }
   return (
     <Modal
       onClose={onClose}
-      label={`Steuern ${data.year}`}
+      label={`${titel} ${year}`}
       header={
         <>
-          <span className="text-sm font-semibold">Steuern {data.year}</span>
+          <span className="text-sm font-semibold">
+            {titel} {year}
+          </span>
           <div className="flex items-center gap-2">
             <span className="text-xs text-slate-500 dark:text-slate-400">
               {saveStateLabel(autosave.state, entries === null ? 'Betrag nicht lesbar' : undefined)}
@@ -1046,12 +1303,14 @@ function TaxEditor({ data, onClose }: { data: FinanceYear; onClose: () => void }
         summe > 0 || verrechnet > 0 ? (
           <dl className="space-y-1 text-sm tabular-nums">
             <div className="flex justify-between gap-3">
-              <dt className="text-slate-500 dark:text-slate-400">Steuern {data.year}</dt>
+              <dt className="text-slate-500 dark:text-slate-400">
+                {titel} {year}
+              </dt>
               <dd>{formatAmount(summe)}</dd>
             </div>
             <div className="flex justify-between gap-3 font-semibold">
               <dt>Verrechenbar (10 %)</dt>
-              <dd>{formatAmount(taxCreditFor(summe))}</dd>
+              <dd>{formatAmount(deductionCreditFor(summe))}</dd>
             </div>
             {verrechnet > 0 ? (
               <div className="flex justify-between gap-3">
@@ -1070,12 +1329,12 @@ function TaxEditor({ data, onClose }: { data: FinanceYear; onClose: () => void }
               <input
                 value={row.label}
                 onChange={(event) => updateRow(index, { label: event.target.value })}
-                placeholder="Bezeichnung, z. B. Bundessteuer"
-                aria-label="Bezeichnung der Steuer"
+                placeholder={`Bezeichnung, z. B. ${beispiel}`}
+                aria-label={`Bezeichnung ${zeile}`}
                 // Mehr nimmt der Server nicht an – und ein Autospeichern, das
                 // immer wieder abgewiesen wird, speichert gar nichts mehr.
                 maxLength={60}
-                autoFocus={row.neu || (data.taxEntries.length === 0 && index === 0)}
+                autoFocus={row.neu || (bestehend.length === 0 && index === 0)}
                 className="min-h-12 min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 text-base outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/40 dark:border-slate-700 dark:bg-slate-900"
               />
               {rows.length > 1 || row.label || row.amount ? (
@@ -1108,15 +1367,11 @@ function TaxEditor({ data, onClose }: { data: FinanceYear; onClose: () => void }
           + weiterer Betrag
         </button>
 
-        <p className="text-xs text-slate-500 dark:text-slate-400">
-          Steuern mindern nicht die Zahlung, sondern das Einkommen, auf das der Zehnte gerechnet
-          wird. Verrechnen lässt sich davon deshalb ein Zehntel – von der Summe aller Beträge
-          dieses Jahres.
-        </p>
-        <p className="text-xs text-slate-500 dark:text-slate-400">
-          Verrechnet wird beim Erfassen einer Zahlung, ganz oder in Teilen – auch mit einer
-          Zahlung im Jahr danach, wenn die Steuerrechnung erst dann kommt.
-        </p>
+        {hinweise.map((hinweis) => (
+          <p key={hinweis} className="text-xs text-slate-500 dark:text-slate-400">
+            {hinweis}
+          </p>
+        ))}
       </div>
     </Modal>
   )

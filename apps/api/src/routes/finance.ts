@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 
 import {
+  computeHealthInsuranceYears,
   computePayment,
   computeTaxYears,
   computeYear,
@@ -10,10 +11,13 @@ import {
   monthListLabel,
   monthName,
   normalizeMonths,
+  saveHealthInsuranceSchema,
   saveMonthSchema,
   saveTaxesSchema,
   sumDonations,
   type Donation,
+  type HealthInsuranceCredit,
+  type HealthInsuranceEntry,
   type IncomeEntry,
   type TaxCredit,
   type TaxEntry,
@@ -24,11 +28,14 @@ import { z } from 'zod'
 
 import { db } from '../db/index.js'
 import {
+  donationHealthInsuranceCredits,
   donations,
   donationTaxCredits,
+  healthInsuranceEntries,
   incomeEntries,
   taxEntries,
   type DonationRow,
+  type HealthInsuranceEntryRow,
   type IncomeEntryRow,
   type TaxEntryRow,
 } from '../db/schema.js'
@@ -59,7 +66,15 @@ function toTaxEntry(row: TaxEntryRow): TaxEntry {
   return { id: row.id, year: row.year, label: row.label, amountCents: row.amountCents }
 }
 
-function toDonation(row: DonationRow, taxCredits: TaxCredit[]): Donation {
+function toHealthInsuranceEntry(row: HealthInsuranceEntryRow): HealthInsuranceEntry {
+  return { id: row.id, year: row.year, label: row.label, amountCents: row.amountCents }
+}
+
+function toDonation(
+  row: DonationRow,
+  taxCredits: TaxCredit[],
+  healthInsuranceCredits: HealthInsuranceCredit[],
+): Donation {
   return {
     id: row.id,
     year: row.year,
@@ -69,6 +84,8 @@ function toDonation(row: DonationRow, taxCredits: TaxCredit[]): Donation {
     coversMonths: parseMonths(row.coversMonths),
     taxAppliedCents: row.taxAppliedCents,
     taxCredits,
+    healthInsuranceAppliedCents: row.healthInsuranceAppliedCents,
+    healthInsuranceCredits,
     createdBy: row.createdBy,
     createdAt: row.createdAt,
   }
@@ -80,34 +97,54 @@ function parseMonths(raw: string): number[] {
 }
 
 async function loadYear(year: number) {
-  const [entryRows, donationRows, taxRows, creditRows] = await Promise.all([
-    db
-      .select()
-      .from(incomeEntries)
-      .where(eq(incomeEntries.year, year))
-      .orderBy(asc(incomeEntries.month), asc(incomeEntries.createdAt)),
-    db
-      .select()
-      .from(donations)
-      .where(eq(donations.year, year))
-      .orderBy(desc(donations.paidOn), desc(donations.createdAt)),
-    // Die Steuern und Verrechnungen aller Jahre, nicht nur dieses einen: Eine
-    // Zahlung darf verrechnen, was in einem anderen Jahr an Steuern anfiel,
-    // und muss dafür sehen, was dort noch offen ist. Es sind eine Handvoll
-    // Zeilen je Jahr.
-    db.select().from(taxEntries).orderBy(asc(taxEntries.year), asc(taxEntries.position)),
-    db.select().from(donationTaxCredits).orderBy(asc(donationTaxCredits.taxYear)),
-  ])
+  const [entryRows, donationRows, taxRows, creditRows, insuranceRows, insuranceCreditRows] =
+    await Promise.all([
+      db
+        .select()
+        .from(incomeEntries)
+        .where(eq(incomeEntries.year, year))
+        .orderBy(asc(incomeEntries.month), asc(incomeEntries.createdAt)),
+      db
+        .select()
+        .from(donations)
+        .where(eq(donations.year, year))
+        .orderBy(desc(donations.paidOn), desc(donations.createdAt)),
+      // Die Steuern und Verrechnungen aller Jahre, nicht nur dieses einen: Eine
+      // Zahlung darf verrechnen, was in einem anderen Jahr an Steuern anfiel,
+      // und muss dafür sehen, was dort noch offen ist. Es sind eine Handvoll
+      // Zeilen je Jahr.
+      db.select().from(taxEntries).orderBy(asc(taxEntries.year), asc(taxEntries.position)),
+      db.select().from(donationTaxCredits).orderBy(asc(donationTaxCredits.taxYear)),
+      // Dasselbe für die Krankenkasse: Auch ihr Guthaben gehört dem Jahr, in
+      // dem die Kosten anfielen, und nicht dem Jahr der Zahlung.
+      db
+        .select()
+        .from(healthInsuranceEntries)
+        .orderBy(asc(healthInsuranceEntries.year), asc(healthInsuranceEntries.position)),
+      db
+        .select()
+        .from(donationHealthInsuranceCredits)
+        .orderBy(asc(donationHealthInsuranceCredits.year)),
+    ])
 
   const creditsOf = (donationId: string): TaxCredit[] =>
     creditRows
       .filter((credit) => credit.donationId === donationId)
       .map((credit) => ({ taxYear: credit.taxYear, amountCents: credit.amountCents }))
 
+  const healthInsuranceCreditsOf = (donationId: string): HealthInsuranceCredit[] =>
+    insuranceCreditRows
+      .filter((credit) => credit.donationId === donationId)
+      .map((credit) => ({ year: credit.year, amountCents: credit.amountCents }))
+
   const entries = entryRows.map(toIncome)
-  const paid = donationRows.map((row) => toDonation(row, creditsOf(row.id)))
+  const paid = donationRows.map((row) =>
+    toDonation(row, creditsOf(row.id), healthInsuranceCreditsOf(row.id)),
+  )
   const taxYears = computeTaxYears(taxRows, creditRows)
   const tax = taxYears.find((candidate) => candidate.year === year)
+  const healthInsuranceYears = computeHealthInsuranceYears(insuranceRows, insuranceCreditRows)
+  const healthInsurance = healthInsuranceYears.find((candidate) => candidate.year === year)
 
   return {
     year,
@@ -117,7 +154,13 @@ async function loadYear(year: number) {
     taxEntries: taxRows.filter((row) => row.year === year).map(toTaxEntry),
     /** Alle Steuerjahre mit dem, was dort offen ist – für die Zahlung. */
     taxYears,
-    figures: computeYear(entries, paid, tax),
+    /** Die Krankenkasse dieses Jahres in ihrer Reihenfolge – für ihr Fenster. */
+    healthInsuranceEntries: insuranceRows
+      .filter((row) => row.year === year)
+      .map(toHealthInsuranceEntry),
+    /** Alle Jahre der Krankenkasse mit dem, was dort offen ist – für die Zahlung. */
+    healthInsuranceYears,
+    figures: computeYear(entries, paid, tax, healthInsurance),
     // Für Apps von vor den Steuerjahren, siehe finance-compat.ts.
     settings: { taxCents: tax?.taxCents ?? 0 },
   }
@@ -139,6 +182,32 @@ function replaceTaxEntries(
 
     if (entries.length > 0) {
       tx.insert(taxEntries)
+        .values(
+          entries.map((entry, position) => ({
+            id: randomUUID(),
+            year,
+            label: entry.label,
+            amountCents: entry.amountCents,
+            position,
+            updatedBy: userId,
+          })),
+        )
+        .run()
+    }
+  })
+}
+
+/** Ersetzt die Krankenkasse eines Jahres – aus demselben Grund in einer Transaktion. */
+function replaceHealthInsuranceEntries(
+  year: number,
+  entries: readonly { label: string; amountCents: number }[],
+  userId: string,
+): void {
+  db.transaction((tx) => {
+    tx.delete(healthInsuranceEntries).where(eq(healthInsuranceEntries.year, year)).run()
+
+    if (entries.length > 0) {
+      tx.insert(healthInsuranceEntries)
         .values(
           entries.map((entry, position) => ({
             id: randomUUID(),
@@ -180,6 +249,24 @@ const financeRoutes: FastifyPluginAsync = async (fastify) => {
     if (!parsed.success) return reply.status(400).send(validationError(parsed.error))
 
     replaceTaxEntries(params.data.year, parsed.data.entries, user.id)
+    return reply.send(await loadYear(params.data.year))
+  })
+
+  /**
+   * Die Krankenkasse eines Jahres, gespeichert wie die Steuern: als Ganzes.
+   * Was davon schon verrechnet ist, bleibt verrechnet.
+   */
+  fastify.put('/api/finanzen/:year/krankenkasse', async (request, reply) => {
+    const user = request.user
+    if (!user) return reply.status(401).send(unauthorized())
+
+    const params = yearParamSchema.safeParse(request.params)
+    if (!params.success) return reply.status(400).send(validationError(params.error))
+
+    const parsed = saveHealthInsuranceSchema.safeParse(request.body)
+    if (!parsed.success) return reply.status(400).send(validationError(parsed.error))
+
+    replaceHealthInsuranceEntries(params.data.year, parsed.data.entries, user.id)
     return reply.send(await loadYear(params.data.year))
   })
 
@@ -261,13 +348,14 @@ const financeRoutes: FastifyPluginAsync = async (fastify) => {
 
   /**
    * Eine Zahlung: die abgehakten Monate, das Fastopfer je Monat und das
-   * verrechnete Steuerguthaben samt den Steuerjahren, aus denen es stammt.
+   * verrechnete Guthaben aus Steuern und Krankenkasse samt den Jahren, aus
+   * denen es stammt.
    *
    * Der Zehnte kommt nicht aus dem Formular, sondern aus dem erfassten
    * Einkommen dieser Monate – gerechnet mit derselben Funktion wie die
    * Vorschau im Fenster. Ein Betrag, den der Server selbst kennt, soll nicht
    * über das Netz gereicht werden können. Dasselbe gilt für das Guthaben: Was
-   * in einem Steuerjahr noch offen ist, weiss der Server.
+   * in einem Steuer- oder Kassenjahr noch offen ist, weiss der Server.
    */
   fastify.post('/api/finanzen/:year/zahlungen', async (request, reply) => {
     const user = request.user
@@ -285,6 +373,7 @@ const financeRoutes: FastifyPluginAsync = async (fastify) => {
       stand.entries,
       { ...parsed.data, taxYears: taxYearsOfPayment(parsed.data.taxYears, year) },
       stand.taxYears,
+      stand.healthInsuranceYears,
     )
 
     const gemeinsam = {
@@ -308,6 +397,7 @@ const financeRoutes: FastifyPluginAsync = async (fastify) => {
           kind: 'zehnten',
           amountCents: rechnung.netTithingCents,
           taxAppliedCents: rechnung.taxAppliedCents,
+          healthInsuranceAppliedCents: rechnung.healthInsuranceAppliedCents,
         })
         .run()
 
@@ -323,6 +413,18 @@ const financeRoutes: FastifyPluginAsync = async (fastify) => {
           .run()
       }
 
+      if (rechnung.healthInsuranceCredits.length > 0) {
+        tx.insert(donationHealthInsuranceCredits)
+          .values(
+            rechnung.healthInsuranceCredits.map((credit) => ({
+              donationId: zehntenId,
+              year: credit.year,
+              amountCents: credit.amountCents,
+            })),
+          )
+          .run()
+      }
+
       if (rechnung.fastOfferingCents > 0) {
         tx.insert(donations)
           .values({
@@ -330,9 +432,11 @@ const financeRoutes: FastifyPluginAsync = async (fastify) => {
             id: randomUUID(),
             kind: 'fastopfer',
             amountCents: rechnung.fastOfferingCents,
-            // Das Fastopfer verrechnet keine Steuern; die Monate stehen nur
-            // dabei, damit auf dem Beleg steht, wofür es geleistet wurde.
+            // Das Fastopfer verrechnet weder Steuern noch Krankenkasse; die
+            // Monate stehen nur dabei, damit auf dem Beleg steht, wofür es
+            // geleistet wurde.
             taxAppliedCents: 0,
+            healthInsuranceAppliedCents: 0,
           })
           .run()
       }
@@ -353,10 +457,10 @@ const financeRoutes: FastifyPluginAsync = async (fastify) => {
 
     if (deleted.length === 0) return reply.status(404).send(notFound('Zahlung nicht gefunden.'))
 
-    // Abrechnungsstand und verrechnete Steuern folgen den Zahlungen: Mit der
+    // Abrechnungsstand und verrechnete Abzüge folgen den Zahlungen: Mit der
     // gelöschten Zeile verschwindet auch, was sie abgedeckt hat – ihre
     // Verrechnungen gehen per Fremdschlüssel mit, und das Guthaben steht in
-    // seinem Steuerjahr wieder offen.
+    // seinem Steuer- oder Kassenjahr wieder offen.
     return reply.send(await loadYear(params.data.year))
   })
 
@@ -368,9 +472,13 @@ const financeRoutes: FastifyPluginAsync = async (fastify) => {
     const params = yearParamSchema.safeParse(request.params)
     if (!params.success) return reply.status(400).send(validationError(params.error))
 
-    const { year, figures, taxEntries: steuern, donations: paid } = await loadYear(
-      params.data.year,
-    )
+    const {
+      year,
+      figures,
+      taxEntries: steuern,
+      healthInsuranceEntries: krankenkasse,
+      donations: paid,
+    } = await loadYear(params.data.year)
 
     const rows = [
       ['Monat', 'Einkommen', 'Zehnter (10 %)'],
@@ -385,6 +493,7 @@ const financeRoutes: FastifyPluginAsync = async (fastify) => {
       ['Einkommen', formatAmount(figures.totalIncomeCents)],
       ['Zehnter geschuldet', formatAmount(figures.owedTithingCents)],
       ['Steuern verrechnet', formatAmount(figures.taxCreditAppliedCents)],
+      ['Krankenkasse verrechnet', formatAmount(figures.healthInsuranceCreditAppliedCents)],
       ['Zehnter bezahlt', formatAmount(figures.paidTithingCents)],
       ['Noch offen', formatAmount(figures.openTithingCents)],
       ['Abgerechnete Monate', monthListLabel(figures.settledMonths) || '–'],
@@ -397,15 +506,37 @@ const financeRoutes: FastifyPluginAsync = async (fastify) => {
       ['Davon verrechenbar (10 %)', formatAmount(figures.taxCreditTotalCents)],
       ['Davon noch nicht verrechnet', formatAmount(figures.taxCreditOpenCents)],
       [],
+      [`Krankenkasse ${year}`, 'Betrag'],
+      ...krankenkasse.map((entry) => [
+        entry.label || 'Krankenkasse',
+        formatAmount(entry.amountCents),
+      ]),
+      ['Total', formatAmount(figures.healthInsuranceTotalCents)],
+      ['Davon verrechenbar (10 %)', formatAmount(figures.healthInsuranceCreditTotalCents)],
+      ['Davon noch nicht verrechnet', formatAmount(figures.healthInsuranceCreditOpenCents)],
+      [],
       // Die Belege gehören in dieselbe Datei – sonst muss man fürs
       // Jahresgespräch zwei Sachen zusammensuchen.
-      ['Zahlungen', 'Datum', 'Betrag', 'Steuern verrechnet', 'Aus Steuerjahr', 'Rechnet ab für'],
+      [
+        'Zahlungen',
+        'Datum',
+        'Betrag',
+        'Steuern verrechnet',
+        'Aus Steuerjahr',
+        'Krankenkasse verrechnet',
+        'Aus Jahr der Krankenkasse',
+        'Rechnet ab für',
+      ],
       ...paid.map((donation) => [
         DONATION_LABELS[donation.kind],
         donation.paidOn,
         formatAmount(donation.amountCents),
         donation.taxAppliedCents > 0 ? formatAmount(donation.taxAppliedCents) : '',
         donation.taxCredits.map((credit) => credit.taxYear).join(', '),
+        donation.healthInsuranceAppliedCents > 0
+          ? formatAmount(donation.healthInsuranceAppliedCents)
+          : '',
+        donation.healthInsuranceCredits.map((credit) => credit.year).join(', '),
         monthListLabel(donation.coversMonths),
       ]),
       [],

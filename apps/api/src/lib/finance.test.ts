@@ -2,9 +2,12 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
 import {
+  computeHealthInsuranceYears,
   computePayment,
   computeTaxYears,
   computeYear,
+  createPaymentSchema,
+  deductionCreditFor,
   formatAmount,
   monthListLabel,
   monthlyTotals,
@@ -60,6 +63,8 @@ function payment(overrides: Partial<Donation> = {}): Donation {
     coversMonths: [],
     taxAppliedCents: 0,
     taxCredits: [],
+    healthInsuranceAppliedCents: 0,
+    healthInsuranceCredits: [],
     createdBy: 'alain',
     createdAt: '2026-03-01T10:00:00Z',
     ...overrides,
@@ -523,6 +528,207 @@ describe('Steuern je Steuerjahr verrechnen', () => {
           assert.equal(summe, rechnung.taxAppliedCents)
           assert.ok(rechnung.taxAppliedCents <= rechnung.maxTaxCreditCents)
           assert.ok(rechnung.taxCredits.every((credit) => credit.amountCents > 0))
+        }
+      }
+    }
+  })
+})
+
+describe('Krankenkasse', () => {
+  const vier = income({ 1: CHF(5000), 2: CHF(5000), 3: CHF(5000), 4: CHF(5000) })
+
+  /** Ein Jahr der Krankenkasse mit einem Betrag, davon schon verrechnet: `appliedCents`. */
+  function kassenjahr(year: number, costCents: number, appliedCents = 0) {
+    const [figures] = computeHealthInsuranceYears(
+      [{ year, label: 'Prämien', amountCents: costCents }],
+      appliedCents > 0 ? [{ year, amountCents: appliedCents }] : [],
+    )
+    assert.ok(figures)
+    return figures
+  }
+
+  it('gibt wie bei den Steuern ein Zehntel der Summe zum Verrechnen frei', () => {
+    // CHF 6'000 Krankenkasse mindern das Einkommen um CHF 6'000 und damit
+    // den Zehnten um CHF 600.
+    assert.equal(deductionCreditFor(CHF(6000)), CHF(600))
+
+    const [jahr] = computeHealthInsuranceYears(
+      [
+        { year: 2025, label: 'Prämien', amountCents: CHF(5200) },
+        { year: 2025, label: 'Franchise', amountCents: CHF(800) },
+      ],
+      [{ year: 2025, amountCents: CHF(250) }],
+    )
+
+    assert.deepEqual(jahr, {
+      year: 2025,
+      totalCents: CHF(6000),
+      creditCents: CHF(600),
+      appliedCents: CHF(250),
+      openCents: CHF(350),
+      labels: ['Prämien', 'Franchise'],
+    })
+  })
+
+  it('zieht das verrechnete Guthaben der Krankenkasse vom Zehnten ab', () => {
+    const figures = computeYear(
+      income({ 1: CHF(8000), 2: CHF(8000) }),
+      [
+        payment({
+          amountCents: CHF(500),
+          healthInsuranceAppliedCents: CHF(600),
+          healthInsuranceCredits: [{ year: 2026, amountCents: CHF(600) }],
+        }),
+      ],
+      undefined,
+      kassenjahr(2026, CHF(6000), CHF(600)),
+    )
+
+    assert.equal(figures.owedTithingCents, CHF(1600))
+    assert.equal(figures.healthInsuranceCreditAppliedCents, CHF(600))
+    assert.equal(figures.healthInsuranceTotalCents, CHF(6000))
+    assert.equal(figures.healthInsuranceCreditTotalCents, CHF(600))
+    assert.equal(figures.healthInsuranceCreditOpenCents, 0)
+    assert.equal(figures.openTithingCents, CHF(500))
+  })
+
+  it('zieht Steuern und Krankenkasse zusammen ab', () => {
+    const figures = computeYear(
+      income({ 1: CHF(8000), 2: CHF(8000) }),
+      [
+        payment({
+          amountCents: CHF(300),
+          taxAppliedCents: CHF(400),
+          healthInsuranceAppliedCents: CHF(200),
+        }),
+      ],
+      steuerjahr(2026, CHF(12_000), CHF(400)),
+      kassenjahr(2026, CHF(6000), CHF(200)),
+    )
+
+    // 1'600 Zehnter − 400 Steuern − 200 Krankenkasse − 300 bezahlt = 700.
+    assert.equal(figures.openTithingCents, CHF(700))
+    assert.equal(figures.taxCreditOpenCents, CHF(800))
+    assert.equal(figures.healthInsuranceCreditOpenCents, CHF(400))
+  })
+
+  it('verrechnet ein angehaktes Jahr der Krankenkasse', () => {
+    const rechnung = computePayment(
+      vier,
+      leer({
+        months: [1, 2],
+        healthInsuranceYears: [2025],
+        healthInsuranceAppliedCents: CHF(600),
+      }),
+      [],
+      [kassenjahr(2024, CHF(1000)), kassenjahr(2025, CHF(6000))],
+    )
+
+    assert.equal(rechnung.healthInsuranceAppliedCents, CHF(600))
+    assert.deepEqual(rechnung.healthInsuranceCredits, [{ year: 2025, amountCents: CHF(600) }])
+    assert.equal(rechnung.netTithingCents, CHF(400))
+    assert.equal(rechnung.totalCents, CHF(400))
+  })
+
+  it('nimmt einen Betrag von Hand aus dem ältesten Jahr der Krankenkasse zuerst', () => {
+    const rechnung = computePayment(
+      vier,
+      leer({ months: [1, 2, 3, 4], healthInsuranceAppliedCents: CHF(300) }),
+      [],
+      [kassenjahr(2025, CHF(6000)), kassenjahr(2024, CHF(1000))],
+    )
+
+    assert.deepEqual(rechnung.healthInsuranceCredits, [
+      { year: 2024, amountCents: CHF(100) },
+      { year: 2025, amountCents: CHF(200) },
+    ])
+  })
+
+  it('verrechnet Steuern und Krankenkasse in derselben Zahlung', () => {
+    const rechnung = computePayment(
+      vier,
+      leer({
+        months: [1, 2, 3, 4],
+        taxYears: [2025],
+        taxAppliedCents: CHF(1200),
+        healthInsuranceYears: [2025],
+        healthInsuranceAppliedCents: CHF(600),
+      }),
+      offen({ 2025: CHF(1200) }),
+      [kassenjahr(2025, CHF(6000))],
+    )
+
+    assert.equal(rechnung.tithingCents, CHF(2000))
+    assert.equal(rechnung.taxAppliedCents, CHF(1200))
+    assert.equal(rechnung.healthInsuranceAppliedCents, CHF(600))
+    assert.equal(rechnung.netTithingCents, CHF(200))
+  })
+
+  it('lässt der Krankenkasse, was die Zahlung nach den Steuern noch trägt', () => {
+    // Ein Monat trägt CHF 500 Zehnten. Die Steuern nehmen CHF 400 – für die
+    // Krankenkasse bleiben CHF 100, der Rest bleibt in ihrem Jahr stehen.
+    const rechnung = computePayment(
+      vier,
+      leer({ months: [1], taxAppliedCents: CHF(400), healthInsuranceAppliedCents: CHF(600) }),
+      offen({ 2025: CHF(1200) }),
+      [kassenjahr(2025, CHF(6000))],
+    )
+
+    assert.equal(rechnung.taxAppliedCents, CHF(400))
+    assert.equal(rechnung.availableHealthInsuranceCreditCents, CHF(600))
+    assert.equal(rechnung.maxHealthInsuranceCreditCents, CHF(100))
+    assert.equal(rechnung.healthInsuranceAppliedCents, CHF(100))
+    assert.equal(rechnung.netTithingCents, 0)
+  })
+
+  it('verrechnet nichts aus der Krankenkasse, wenn die Zahlung nichts davon will', () => {
+    // So rechnet auch eine App von vor der Krankenkasse: Sie schickt nichts dazu.
+    const rechnung = computePayment(vier, leer({ months: [1] }), [], [kassenjahr(2025, CHF(6000))])
+
+    assert.equal(rechnung.healthInsuranceAppliedCents, 0)
+    assert.deepEqual(rechnung.healthInsuranceCredits, [])
+    assert.equal(rechnung.netTithingCents, CHF(500))
+  })
+
+  it('nimmt eine Zahlung ohne Angaben zur Krankenkasse an', () => {
+    const parsed = createPaymentSchema.parse({ months: [1], paidOn: '2026-03-01' })
+
+    assert.equal(parsed.healthInsuranceAppliedCents, 0)
+    assert.deepEqual(parsed.healthInsuranceYears, [])
+  })
+
+  it('verrechnet zusammen nie mehr als den Zehnten der Zahlung', () => {
+    const steuern = offen({ 2024: CHF(300), 2025: CHF(1200) })
+    const kasse = [kassenjahr(2024, CHF(800)), kassenjahr(2025, CHF(6000), CHF(100))]
+
+    for (const months of [[1], [1, 2], [1, 2, 3, 4]]) {
+      for (const steuer of [0, CHF(250), CHF(5000)]) {
+        for (const wunsch of [0, 1, CHF(79.99), CHF(450), CHF(5000)]) {
+          for (const healthInsuranceYears of [[], [2025]]) {
+            const rechnung = computePayment(
+              vier,
+              leer({
+                months,
+                taxAppliedCents: steuer,
+                healthInsuranceAppliedCents: wunsch,
+                healthInsuranceYears,
+              }),
+              steuern,
+              kasse,
+            )
+            const summe = rechnung.healthInsuranceCredits.reduce(
+              (total, credit) => total + credit.amountCents,
+              0,
+            )
+
+            assert.equal(summe, rechnung.healthInsuranceAppliedCents)
+            assert.ok(
+              rechnung.taxAppliedCents + rechnung.healthInsuranceAppliedCents <=
+                rechnung.tithingCents,
+            )
+            assert.ok(rechnung.netTithingCents >= 0)
+            assert.ok(rechnung.healthInsuranceCredits.every((credit) => credit.amountCents > 0))
+          }
         }
       }
     }

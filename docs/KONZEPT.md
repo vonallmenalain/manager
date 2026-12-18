@@ -262,6 +262,13 @@ erDiagram
   Hier wird über alle Zahlungen aller Jahre zusammengezählt, was aus einem Steuerjahr schon
   verrechnet ist. Eine gelöschte Zahlung nimmt ihre Zeilen mit (`cascade`) und gibt das
   Guthaben damit wieder frei
+* `health_insurance_entries` – die Kosten der Krankenkasse je Jahr, gebaut wie
+  `tax_entries`: eine Zeile je Betrag („Prämien", „Franchise"), verrechenbar ist ein Zehntel
+  ihrer Summe. Dazu `donations.health_insurance_applied_cents` und
+  `donation_health_insurance_credits` (aus welchem Jahr der Krankenkasse, wie
+  `donation_tax_credits`). Eigene Tabellen statt einer Spalte „Art" bei den Steuern: So
+  bleiben die Steuern samt der Antwort, die die App auf den Telefonen liest, wie sie sind,
+  und die Migration legt nur Neues an
 * `utility_bills` – eine Zeile je Rechnung der Energie- und Wasserversorgung: Art
   (`abrechnung` oder `akonto`), Nummer, Datum, Periode, Zwischentotal, Akontoabzug,
   Rechnungsbetrag und MWST. Die **Sparten** liegen als JSON in einer Spalte: je Eintrag
@@ -1096,6 +1103,24 @@ Zahlung von 2026 verrechnet. Was eine Zahlung verrechnet, merkt sie sich je Steu
 (`donation_tax_credits`) – so fehlt es danach genau dort und nirgends sonst, und das
 Fenster der Zahlung kann jedes Jahr zeigen, das noch etwas offen hat.
 
+**Krankenkasse:** Gleich gebaut und gleich verrechnet wie die Steuern – ein eigener Knopf
+„Krankenkasse" neben „Steuern", je Jahr beliebig viele Beträge mit Bezeichnung, etwa
+„Prämien" und „Franchise". Die Kosten der Krankenkasse mindern wie die Steuern das
+Einkommen, auf das der Zehnte gerechnet wird; verrechenbar ist ein Zehntel ihrer Summe
+(`deductionCreditFor()`), und auch dieses Guthaben gehört dem Jahr, in dem die Kosten
+anfielen. Was eine Zahlung daraus verrechnet, merkt sie sich je Jahr
+(`donation_health_insurance_credits`).
+
+```
+Krankenkasse 2026                         Gespeichert
+  Prämien                        CHF  5'200.00
+  Franchise                      CHF    800.00
+  + weiterer Betrag
+
+  Krankenkasse 2026                  6'000.00
+  Verrechenbar (10 %)                  600.00
+```
+
 Das Konzept sah ursprünglich drei Berechnungsbasen vor (`brutto`, `brutto_minus_steuern`,
 `netto`). Alle drei laufen auf dasselbe hinaus: Ob man das Bruttoeinkommen ohne Abzug
 oder das ausbezahlte Netto einträgt, ist dieselbe Rechnung mit einer anderen Zahl im
@@ -1123,18 +1148,21 @@ dadurch eine schlichte Jahresrechnung:
 Einkommen (alle erfassten Monate)   CHF 16 000.00
 -> Zehnter (10 %)                    CHF  1 600.00
 - Steuern verrechnet                 CHF    400.00
+- Krankenkasse verrechnet            CHF    200.00
 - bereits bezahlt                    CHF    400.00
-= offen                              CHF    800.00
+= offen                              CHF    600.00
 ```
 
 Der Monatswert in der Liste ist damit schlicht ein Zehntel des Monatseinkommens. Was das
-Steuerguthaben davon abzieht, steht in der Kachel zuoberst, zusammen mit dem Stand: wie
-viel verrechenbar ist, wie viel schon verrechnet wurde und wie viel noch offen – für das
-Steuerjahr gleicher Zahl und, wo noch etwas offen ist, für die anderen Jahre.
+Guthaben aus Steuern und Krankenkasse davon abzieht, steht in der Kachel zuoberst,
+zusammen mit dem Stand: wie viel verrechenbar ist, wie viel schon verrechnet wurde und wie
+viel noch offen – für das Jahr gleicher Zahl und, wo noch etwas offen ist, für die anderen
+Jahre.
 
 **Abrechnungsstand:** In `donations` werden geleistete Zahlungen erfasst (Datum, Betrag,
 Art: Zehnten / Fastopfer / andere Spende, dazu die abgerechneten Monate und – beim
-Zehnten – das verrechnete Steuerguthaben samt den Steuerjahren, aus denen es stammt).
+Zehnten – das verrechnete Guthaben aus Steuern und Krankenkasse samt den Jahren, aus denen
+es stammt).
 Abgerechnet ist, was eine Zahlung abgehakt hat. Eine gelöschte Zahlung gibt ihre Monate wieder frei, und es gibt keine zweite
 Stelle, an der von Hand nachzuführen wäre.
 
@@ -1146,8 +1174,9 @@ Das Dashboard zeigt daraus dauerhaft:
 **Eine Zahlung, ein Vorgang:** Man hakt die offenen Monate ab – alles andere rechnet sich
 daraus. Der Zehnte steht nicht zur Eingabe: Er ist ein Zehntel des erfassten Einkommens
 dieser Monate, und ein Feld dafür wäre bloss eine Gelegenheit, sich zu vertippen. Zur
-Eingabe stehen die Monate, das Fastopfer je Monat, das verrechnete Steuerguthaben und
-der Zahltag; unten in der Kachel steht, was zu überweisen ist, und woraus es besteht:
+Eingabe stehen die Monate, das Fastopfer je Monat, das verrechnete Guthaben aus Steuern
+und Krankenkasse und der Zahltag; unten in der Kachel steht, was zu überweisen ist, und
+woraus es besteht:
 
 ```
 Monate abrechnen        [x] Januar   5 000.00   500.00
@@ -1159,11 +1188,15 @@ Steuern verrechnen      CHF  1 500.00
                         [x] Steuern 2025                       1 500.00
                             Bundessteuer, Staats- und Gemeindesteuer · 10 % von 15 000.00
                         [ ] Steuern 2026                         300.00
+Krankenkasse verrechnen CHF    300.00
+                        [x] Krankenkasse 2025                    600.00
+                            Prämien, Franchise · 10 % von 6 000.00
 Bezahlt am              01.05.2026
 
-  Zu bezahlen                        CHF  700.00
+  Zu bezahlen                        CHF  400.00
   Zehnter (4 Monate)                    2 000.00
   - Steuern 2025 verrechnet             1 500.00
+  - Krankenkasse 2025 verrechnet          300.00
   Fastopfer (4 Monate × 50.00)            200.00
 ```
 
@@ -1173,7 +1206,8 @@ angehakten Jahre zusammen noch offen haben. Wer weniger verrechnen will, ändert
 Betrag – er kommt dann weiter aus den angehakten Jahren. **Ohne Häkchen** kommt ein Betrag
 von Hand aus dem ältesten offenen Jahr zuerst; unter der Liste steht, aus welchem. Ein
 angehaktes Jahr, das inzwischen aufgebraucht ist, verrechnet nichts – die Zahlung weicht
-nicht still auf ein anderes Jahr aus.
+nicht still auf ein anderes Jahr aus. Unter „Krankenkasse verrechnen" gilt dasselbe für die
+Jahre der Krankenkasse.
 
 Gespeichert werden zwei Zeilen, weil die Kirche Zehnten und Fastopfer getrennt ausweist.
 Die Zeile für den Zehnten entsteht immer – auch über 0. Sie ist es, die die Monate
@@ -1182,6 +1216,9 @@ abrechnet, und ein Monat ohne Lohn will genauso abgehakt werden wie einer mit.
 Was sich nicht verrechnen lässt, wird gedeckelt statt abgewiesen: höchstens das
 verbleibende Guthaben (der angehakten Jahre) und höchstens der Zehnte dieser Zahlung. Der Rest bleibt stehen
 und wartet auf die nächste – ein Beleg über einen negativen Betrag wäre keine Zahlung.
+Steuern und Krankenkasse zusammen verrechnen höchstens den Zehnten der Zahlung; reicht er
+nicht für beides, kommen sie in der Reihenfolge des Fensters dran – zuerst die Steuern,
+dann die Krankenkasse mit dem, was übrig bleibt.
 Gerechnet wird mit derselben Funktion (`computePayment`) in der Vorschau und auf dem
 Server; am Bildschirm kann so keine andere Zahl stehen als gleich danach in der Liste.
 
@@ -1190,11 +1227,11 @@ wird der Betrag je Monat, weil man ihn so festlegt; die Zahlung nimmt ihn mal An
 abgehakter Monate.
 
 **Jahresübersicht:** Zuoberst die Kachel mit dem Stand – offener Zehnter, Einkommen,
-verrechnete Steuern, bezahlt. Darunter die Monatsliste und die Zahlungen. Export als CSV, mit Semikolon und einem
+verrechnete Steuern und Krankenkasse, bezahlt. Darunter die Monatsliste und die Zahlungen. Export als CSV, mit Semikolon und einem
 BOM voran, damit Excel die Datei ohne Import-Dialog und mit richtigen Umlauten öffnet.
-Die Zahlungen stehen in derselben Datei, samt dem Steuerjahr, aus dem sie verrechnet haben,
-und ebenso die Steuerbeträge des Jahres – fürs Jahresgespräch soll man nicht zwei Sachen
-zusammensuchen müssen. **Kein PDF-Export:** Das Handy druckt jede Ansicht über
+Die Zahlungen stehen in derselben Datei, samt den Jahren der Steuern und der Krankenkasse,
+aus denen sie verrechnet haben, und ebenso die Beträge des Jahres – fürs Jahresgespräch
+soll man nicht zwei Sachen zusammensuchen müssen. **Kein PDF-Export:** Das Handy druckt jede Ansicht über
 „Teilen → Drucken → Als PDF sichern"; eine eigene PDF-Erzeugung im Container wäre
 Aufwand für etwas, das das Betriebssystem schon kann.
 
@@ -2114,6 +2151,7 @@ nichts davon hält den täglichen Gebrauch auf.
 | Verrechenbare Steuern | **Ein Zehntel des Steuerbetrags** | Steuern mindern das Einkommen, nicht die Zahlung – von CHF 15 000 sind es CHF 1 500 |
 | Steuern je Jahr | **Mehrere Beträge mit Bezeichnung, verrechnet wird ihre Summe** | Bundes- und Staatssteuer kommen als getrennte Rechnungen; ein einziges Feld zwang dazu, sie vorher von Hand zusammenzuzählen |
 | Steuern verrechnen | **Je Steuerjahr – anhaken oder Betrag von Hand** | Die Steuern eines Jahres stehen meist erst im nächsten fest; das Guthaben gehört deshalb dem Steuerjahr und nicht dem Jahr der Zahlung |
+| Krankenkasse | **Eigener Abzug neben den Steuern, gleich gerechnet** | Auch sie mindert das Einkommen, auf das der Zehnte gerechnet wird – ein Zehntel ihrer Summe, je Jahr verrechnet bei der Zahlung; reicht eine Zahlung nicht für beides, zuerst die Steuern |
 | Zahlung erfassen | **Monate abhaken, Beträge rechnen lassen** | Der Zehnte steht im Einkommen; ein Eingabefeld dafür wäre nur eine Gelegenheit, sich zu vertippen |
 | App-Aktualisierung | **Selbst neu laden, sobald Ruhe ist – Hinweis mit Knopf nur noch für „sofort"** | 'autoUpdate' meldete den Worker nur an; die offene App lief bis zum vollständigen Schliessen mit dem alten Programm weiter. Danach wartete die neue Fassung auf einen Tipp, der oft ausblieb; jetzt lädt die App selbst, aber nie bei offenem Fenster, angefangenem Text oder laufendem Speichern |
 | Textebene prüfen | **Lang genug *und* lesbar** | Zweitausend Zeichen aus dem privaten Unicode-Bereich sehen nach Text aus und sind keiner |
