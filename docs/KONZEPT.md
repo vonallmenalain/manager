@@ -610,6 +610,18 @@ Tastendruck und beim Schliessen, wie bei den Notizen. Herunterladen und Bearbeit
 zwei Zeichen neben dem Status statt zweier breiter Knöpfe unter der Vorschau – zwei
 Handgriffe, die man selten braucht, an der Stelle, an der das Dokument stehen sollte.
 
+**Teilen** ist das dritte Zeichen davor, die Kettenglieder: Ein Tipp legt den Link auf das
+Dokument in die Zwischenablage (`manager.alae.app/app/dokumente/<id>`, siehe
+`lib/dokumentLink.ts`), und über der Navigation steht kurz „Link kopiert". Eingefügt wird er,
+wo man will – in WhatsApp wie in einer Mail. Der Link gibt nichts frei: Er trägt nur die
+Kennung, kein Titel, kein Schlüssel. Wer ihn öffnet und angemeldet ist, sieht sofort das
+Dokument; wer es nicht ist, sieht die Anmeldung mit dem Hinweis, dass danach das geteilte
+Dokument aufgeht – und so kommt es auch, denn die Adresse bleibt während der Anmeldung stehen,
+und der Router öffnet danach genau sie. Weil der Link im Geltungsbereich der Web-App liegt,
+öffnet Android ihn aus einer anderen App heraus in der installierten App statt im Browser;
+auf dem iPhone geht er in Safari auf. Im Papierkorb fehlt das Zeichen: Was gelöscht ist,
+teilt man nicht.
+
 ### 6.1a DocBase – die medizinische Sammlung
 
 **Eine zweite App auf derselben Adresse**, unter `manager.alae.app/docbase`. Sie sammelt

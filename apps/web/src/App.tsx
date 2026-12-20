@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 
 import { AppShell } from './components/AppShell'
 import { MANAGER_BASENAME } from './lib/appScopes'
+import { dokumentAusPfad } from './lib/dokumentLink'
 import { useSession } from './lib/session'
 import { SHARE_LANDING_ROUTE, SHARE_TARGET_ROUTE } from './lib/shareConstants'
 import { BackendUnreachable } from './screens/BackendUnreachable'
@@ -28,7 +29,14 @@ export function App() {
   // der Stand vom letzten Mal bereit, arbeitet die App damit weiter – ohne
   // Netz startet sie so, statt auf den Server zu warten.
   if (connectionError && !user) return <BackendUnreachable onRetry={retry} />
-  if (!user) return needsSetup ? <Setup /> : <Login />
+  if (!user) {
+    if (needsSetup) return <Setup />
+    // Ein geteilter Link auf ein Dokument: Die Adresse bleibt während der
+    // Anmeldung stehen, und danach öffnet der Router genau diese Seite. Hier
+    // steht nur, worauf man sich gerade anmeldet.
+    const geteilt = dokumentAusPfad(window.location.pathname) !== null
+    return <Login hinweis={geteilt ? 'Melde dich an – danach öffnet sich das geteilte Dokument.' : undefined} />
+  }
 
   return (
     // basename: Die App liegt unter /app, und alle Adressen darin sollen ohne
