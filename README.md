@@ -6,7 +6,9 @@ Lohnabrechnung der Putzhilfe für zwei Personen.
 
 **Stand: Etappe 6b abgeschlossen** – alle geplanten Bereiche sind gebaut.
 Dokumente lassen sich teilen, aufnehmen, verwalten und **über ihren Inhalt
-durchsuchen**: Gescannte Rechnungen werden automatisch gelesen. Geteilt wird an
+durchsuchen**: Gescannte Rechnungen werden automatisch gelesen, ein **QR-Code** auf
+einem Brief wird zum Link zum Antippen, und jedes Dokument lässt sich **per Link** an
+den anderen im Haushalt weitergeben. Geteilt wird an
 Manager und DocBase getrennt, und erst danach gewählt, wohin es soll – in die
 Ablage oder in eine neue bzw. bestehende Notiz. Der
 **Dokumentenmodus** schneidet ein abfotografiertes Blatt selbst zu, entzerrt es

@@ -1,7 +1,7 @@
 import { writeFile } from 'node:fs/promises'
 
-import { buildSearchText, type Bereich } from '@manager/shared'
-import { and, asc, eq, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm'
+import { buildSearchText, type Bereich, type QrFund } from '@manager/shared'
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm'
 import type { FastifyBaseLogger } from 'fastify'
 
 import { db } from '../db/index.js'
@@ -9,6 +9,7 @@ import { documents, type DocumentRow } from '../db/schema.js'
 import { env } from '../env.js'
 import { resolveInStorage, textSidecarPath } from '../lib/storage.js'
 import { extractText, KeinTextError, resolveLanguages, tidyText } from './extract.js'
+import { qrCodesLesen } from './qr.js'
 import { MAX_UNREADABLE_SHARE, unreadableShare } from './text-quality.js'
 
 /** Nach drei erfolglosen Anläufen bringt ein vierter erfahrungsgemäss nichts. */
@@ -41,12 +42,12 @@ export class OcrWorker {
       this.#log.info({ languages: this.#languages }, 'Texterkennung bereit')
     } catch (error) {
       // Ohne Tesseract läuft die App weiter – nur eben ohne Texterkennung.
-      // Das ist deutlich besser, als den Start zu verweigern.
+      // Das ist deutlich besser, als den Start zu verweigern. Die Suche nach
+      // QR-Codes braucht Tesseract nicht und läuft trotzdem.
       this.#log.error(
         { err: error },
         'Texterkennung nicht verfügbar, Dokumente bleiben ohne erkannten Text',
       )
-      return
     }
 
     void this.#loop()
@@ -105,7 +106,9 @@ export class OcrWorker {
     while (!this.#stopped) {
       let didWork = false
       try {
-        didWork = await this.#processNext()
+        // Der Text zuerst: Er macht ein Dokument auffindbar. Die QR-Codes
+        // kommen dran, wenn dafür nichts mehr wartet.
+        didWork = (await this.#processNext()) || (await this.#qrNaechstes())
       } catch (error) {
         this.#log.error({ err: error }, 'Unerwarteter Fehler im Durchlauf')
       }
@@ -256,6 +259,69 @@ export class OcrWorker {
         )
       }
 
+      return true
+    } finally {
+      this.#running = false
+    }
+  }
+
+  /**
+   * Sucht im nächsten Dokument nach QR-Codes.
+   *
+   * Das jüngste zuerst: Wer gerade einen Brief abgelegt hat, wartet auf genau
+   * diesen. Dokumente von vor der Einführung kommen danach von selbst an die
+   * Reihe – bei ihnen steht `qrCodes` noch auf `null`.
+   *
+   * Nur der Haushalt: In der DocBase zeigt bisher nichts die Codes an, und
+   * die Sammlung durchzurechnen kostete das NAS Zeit für nichts. Ihre
+   * Dokumente bleiben auf `null` und kommen dran, sobald es dort gebraucht
+   * wird.
+   */
+  async #qrNaechstes(): Promise<boolean> {
+    if (this.#running) return false
+    this.#running = true
+
+    try {
+      const [document] = await db
+        .select()
+        .from(documents)
+        .where(
+          and(
+            isNull(documents.qrCodes),
+            isNull(documents.deletedAt),
+            eq(documents.bereich, 'manager'),
+          ),
+        )
+        .orderBy(desc(documents.uploadedAt))
+        .limit(1)
+      if (!document) return false
+
+      const started = Date.now()
+      let funde: QrFund[] = []
+      try {
+        funde = await qrCodesLesen(
+          resolveInStorage(document.bereich as Bereich, document.storagePath),
+          document.mimeType,
+        )
+      } catch (error) {
+        // Ein zweiter Anlauf fände in derselben Datei dasselbe nicht: Die
+        // Suche gilt als erledigt, ohne Code. Sonst stünde das Dokument bei
+        // jedem Durchlauf wieder vorne.
+        this.#log.warn({ err: error, documentId: document.id }, 'QR-Codes nicht lesbar')
+      }
+
+      // Nur speichern, wenn die Datei noch dieselbe ist: Wurde sie inzwischen
+      // zugeschnitten, gehören die Funde zum alten Bild – das neue kommt
+      // ohnehin wieder an die Reihe.
+      await db
+        .update(documents)
+        .set({ qrCodes: JSON.stringify(funde) })
+        .where(and(eq(documents.id, document.id), eq(documents.sha256, document.sha256)))
+
+      this.#log.info(
+        { documentId: document.id, anzahl: funde.length, ms: Date.now() - started },
+        'Nach QR-Codes gesucht',
+      )
       return true
     } finally {
       this.#running = false

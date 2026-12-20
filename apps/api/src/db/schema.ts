@@ -170,6 +170,14 @@ export const documents = sqliteTable(
     ocrError: text('ocr_error'),
     ocrFinishedAt: text('ocr_finished_at'),
 
+    /**
+     * Die QR-Codes im Dokument, als JSON (siehe `QrFund` im Shared-Paket) –
+     * zugleich die Warteschlange ihrer Suche: `null` heisst „noch nicht
+     * nachgesehen", `[]` „nachgesehen, keiner da". So holt der Worker die
+     * Dokumente, die schon vor dieser Spalte da waren, von selbst nach.
+     */
+    qrCodes: text('qr_codes'),
+
     /** Papierkorb statt echtem Löschen – 30 Tage Gnadenfrist. */
     deletedAt: text('deleted_at'),
     updatedAt: text('updated_at').notNull().default(now),

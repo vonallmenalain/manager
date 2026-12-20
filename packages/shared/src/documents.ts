@@ -483,12 +483,40 @@ export const previewInfoSchema = z.object({
 
 export type PreviewInfo = z.infer<typeof previewInfoSchema>
 
+/**
+ * Ein QR-Code im Dokument: was er enthält und wo er steht.
+ *
+ * Die Lage in Anteilen der Seite (0 bis 1), so wie die Seite angezeigt wird –
+ * sie passt damit auf jedes Vorschaubild derselben Seite, gleich wie gross.
+ * `null`, wenn sie sich nicht bestimmen liess; der Inhalt gilt trotzdem.
+ */
+export const qrFundSchema = z.object({
+  /** Die Seite, ab 1. Bei einem Bild immer 1. */
+  seite: z.number().int().positive(),
+  text: z.string(),
+  lage: z
+    .object({
+      x: z.number(),
+      y: z.number(),
+      breite: z.number(),
+      hoehe: z.number(),
+    })
+    .nullable(),
+})
+
+export type QrFund = z.infer<typeof qrFundSchema>
+
 export const documentDetailSchema = documentSchema.extend({
   activity: z.array(activityEntrySchema),
   /** Der vollständige erkannte Text, für die Ansicht im Detail. */
   ocrText: z.string().nullable(),
   ocrMethod: z.string().nullable(),
   ocrError: z.string().nullable(),
+  /**
+   * Die QR-Codes im Dokument. `null`, solange noch niemand nachgesehen hat –
+   * eine leere Liste heisst: nachgesehen, keiner da.
+   */
+  qrCodes: z.array(qrFundSchema).nullable(),
 })
 
 export type DocumentDetail = z.infer<typeof documentDetailSchema>

@@ -7,11 +7,29 @@ import {
   type DocumentStatus,
   type ManagedDocument,
   type OcrStatus,
+  qrFundSchema,
+  type QrFund,
 } from '@manager/shared'
 import { asc, eq } from 'drizzle-orm'
 
 import { db } from '../db/index.js'
 import { activity, documents, users, type DocumentRow } from '../db/schema.js'
+
+/**
+ * Die QR-Codes aus ihrer Spalte. `null` bleibt `null` – noch nicht
+ * nachgesehen. Was sich nicht lesen lässt, gilt als „keiner da": Eine kaputte
+ * Spalte soll die Detailansicht nicht lahmlegen, und die App fragte sonst
+ * ewig nach.
+ */
+export function qrCodesAusSpalte(spalte: string | null): QrFund[] | null {
+  if (spalte === null) return null
+  try {
+    const gelesen = qrFundSchema.array().safeParse(JSON.parse(spalte))
+    return gelesen.success ? gelesen.data : []
+  } catch {
+    return []
+  }
+}
 
 export function toApiDocument(row: DocumentRow, query?: string): ManagedDocument {
   return {

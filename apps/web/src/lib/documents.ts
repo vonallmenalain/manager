@@ -128,6 +128,9 @@ export function useDocuments(filters: DocumentFilters, enabled = true) {
   })
 }
 
+/** So oft (alle drei Sekunden) wird höchstens auf die QR-Codes gewartet – rund zwei Minuten. */
+const QR_NACHFRAGEN = 40
+
 export function useDocument(id: string | undefined) {
   return useQuery({
     queryKey: ['document', id],
@@ -137,8 +140,16 @@ export function useDocument(id: string | undefined) {
     // danach von selbst aufhören. So erscheint das Ergebnis ohne Zutun,
     // ohne dass die App dauerhaft pollt.
     refetchInterval: (query) => {
-      const status = query.state.data?.document.ocrStatus
-      return status === 'pending' || status === 'running' ? 3000 : false
+      const document = query.state.data?.document
+      if (!document) return false
+      if (document.ocrStatus === 'pending' || document.ocrStatus === 'running') return 3000
+      // Die QR-Codes sucht der Server nach dem Text. Auch auf sie eine Weile
+      // warten – aber nicht ewig: Steht ein altes Dokument noch weit hinten in
+      // der Reihe, fragt die Seite sonst ohne Ende nach.
+      if (document.qrCodes === null && !document.deletedAt && query.state.dataUpdateCount < QR_NACHFRAGEN) {
+        return 3000
+      }
+      return false
     },
   })
 }

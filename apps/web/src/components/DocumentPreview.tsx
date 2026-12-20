@@ -2,6 +2,8 @@ import { fileKindLabel } from '@manager/shared'
 import { useEffect, useState } from 'react'
 
 import { CropDialog } from './CropDialog'
+import { QrMarken } from './QrLinks'
+import type { QrLink } from '../lib/qrLink'
 import {
   fileUrl,
   useFileBlobUrl,
@@ -36,6 +38,7 @@ export function DocumentPreview({
   title,
   zuschneidbar = false,
   akzent = 'bg-brand-500',
+  qrLinks = [],
 }: {
   id: string
   mimeType: string
@@ -44,6 +47,8 @@ export function DocumentPreview({
   zuschneidbar?: boolean
   /** Farbe des bestätigenden Knopfes beim Zuschneiden. */
   akzent?: string
+  /** QR-Codes mit Link: Auf der Vorschau lassen sie sich antippen. */
+  qrLinks?: QrLink[]
 }) {
   const info = usePreviewInfo(id)
 
@@ -61,6 +66,7 @@ export function DocumentPreview({
         mimeType={mimeType}
         zuschneidbar={zuschneidbar}
         akzent={akzent}
+        qrLinks={qrLinks}
       />
     )
   }
@@ -76,6 +82,7 @@ export function DocumentPreview({
         title={title}
         zuschneidbar={zuschneidbar}
         akzent={akzent}
+        qrLinks={qrLinks}
       />
     )
   }
@@ -88,12 +95,14 @@ function ImagePreview({
   mimeType,
   zuschneidbar,
   akzent,
+  qrLinks,
 }: {
   id: string
   title: string
   mimeType: string
   zuschneidbar: boolean
   akzent: string
+  qrLinks: QrLink[]
 }) {
   const { url, blob, isLoading, isError } = useFileBlobUrl(id, true)
   // HEIC von einem iPhone oder ein TIFF vom Scanner: Der Server liefert die
@@ -113,14 +122,14 @@ function ImagePreview({
   // Betrachter des Systems statt in einem Tab, der nach dem Neuladen leer ist.
   return (
     <div className="space-y-2">
-      <a href={fileUrl(id)} target="_blank" rel="noreferrer" className="block">
-        <img
-          src={url}
-          alt={title}
-          onError={() => setUndecodable(true)}
-          className="max-h-96 w-full rounded-2xl border border-slate-200 bg-slate-50 object-contain dark:border-slate-800 dark:bg-slate-900"
-        />
-      </a>
+      <Seitenbild
+        id={id}
+        src={url}
+        alt={title}
+        onError={() => setUndecodable(true)}
+        qrLinks={qrLinks}
+        seite={1}
+      />
       {zuschneidbar ? (
         <CropButton
           documentId={id}
@@ -146,6 +155,7 @@ function PdfPreview({
   title,
   zuschneidbar,
   akzent,
+  qrLinks,
 }: {
   id: string
   pages: number
@@ -154,6 +164,7 @@ function PdfPreview({
   title: string
   zuschneidbar: boolean
   akzent: string
+  qrLinks: QrLink[]
 }) {
   const [page, setPage] = useState(1)
   const { url, isLoading, isError } = usePreviewPageUrl(id, page, true)
@@ -171,13 +182,13 @@ function PdfPreview({
           <Spinner />
         </PreviewFrame>
       ) : (
-        <a href={fileUrl(id)} target="_blank" rel="noreferrer" className="block">
-          <img
-            src={url}
-            alt={`${title} – Seite ${page} von ${pages}`}
-            className="max-h-96 w-full rounded-2xl border border-slate-200 bg-slate-50 object-contain dark:border-slate-800 dark:bg-slate-900"
-          />
-        </a>
+        <Seitenbild
+          id={id}
+          src={url}
+          alt={`${title} – Seite ${page} von ${pages}`}
+          qrLinks={qrLinks}
+          seite={page}
+        />
       )}
 
       {pages > 1 ? (
@@ -221,6 +232,42 @@ function PdfPreview({
           akzent={akzent}
         />
       ) : null}
+    </div>
+  )
+}
+
+/**
+ * Eine Seite als Bild – zum Antippen, und mit den QR-Codes darauf.
+ *
+ * Der Rahmen füllt die Breite, das Bild darin behält sein Seitenverhältnis.
+ * Um das Bild selbst liegt ein zweiter, genau gleich grosser Rahmen: An ihm
+ * richten sich die Markierungen der QR-Codes aus, die in Anteilen der Seite
+ * angegeben sind. Mit `object-contain` auf einem breiten Bild wüssten sie
+ * nicht, wo die Seite im leeren Rand beginnt.
+ */
+function Seitenbild({
+  id,
+  src,
+  alt,
+  onError,
+  qrLinks,
+  seite,
+}: {
+  id: string
+  src: string
+  alt: string
+  onError?: () => void
+  qrLinks: QrLink[]
+  seite: number
+}) {
+  return (
+    <div className="flex justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-900">
+      <div className="relative max-w-full">
+        <a href={fileUrl(id)} target="_blank" rel="noreferrer" className="block">
+          <img src={src} alt={alt} onError={onError} className="block max-h-96 max-w-full" />
+        </a>
+        <QrMarken links={qrLinks} seite={seite} />
+      </div>
     </div>
   )
 }

@@ -13,11 +13,13 @@ import { useNavigate, useParams } from 'react-router-dom'
 
 import { CategorySelect } from '../components/CategoryPicker'
 import { DocumentPreview } from '../components/DocumentPreview'
+import { QrLinkListe } from '../components/QrLinks'
 import { UEBER_DER_NAVIGATION } from '../components/Rueckgaengig'
 import { StatusBadge } from '../components/StatusBadge'
 import { CheckIcon, DownloadIcon, LinkIcon, PencilIcon } from '../components/icons'
 import { saveStateLabel, useAutosave } from '../lib/autosave'
 import { dokumentLink } from '../lib/dokumentLink'
+import { qrLinks } from '../lib/qrLink'
 import { inZwischenablage } from '../lib/zwischenablage'
 import {
   fileUrl,
@@ -63,6 +65,7 @@ export function DocumentDetail() {
   }
 
   const uploader = users.data?.users.find((u) => u.id === document.uploadedBy)
+  const links = qrLinks(document.qrCodes)
 
   async function handleDelete() {
     if (!id) return
@@ -145,7 +148,12 @@ export function DocumentDetail() {
         mimeType={document.mimeType}
         title={document.title}
         zuschneidbar={editing && !document.deletedAt}
+        qrLinks={links}
       />
+
+      {/* Gleich unter dem Dokument: Wer einen Brief mit QR-Code öffnet, will
+          meistens genau dorthin. */}
+      <QrLinkListe links={links} />
 
       {/* Die drei Angaben, die sich im Alltag ändern – direkt hier, ohne den
           Umweg über „Bearbeiten". Gespeichert wird beim Loslassen der Auswahl;
