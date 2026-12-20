@@ -54,6 +54,7 @@ import {
   getActivity,
   loadUserNames,
   logActivity,
+  qrCodesAusSpalte,
   toApiDocument,
 } from '../lib/documents.js'
 import {
@@ -287,6 +288,7 @@ const documentRoutes: FastifyPluginAsync = async (fastify) => {
         ocrText: row.ocrText,
         ocrMethod: row.ocrMethod,
         ocrError: row.ocrError,
+        qrCodes: qrCodesAusSpalte(row.qrCodes),
       },
     })
   })
@@ -521,6 +523,7 @@ const documentRoutes: FastifyPluginAsync = async (fastify) => {
         ocrText: row.ocrText,
         ocrMethod: row.ocrMethod,
         ocrError: row.ocrError,
+        qrCodes: qrCodesAusSpalte(row.qrCodes),
       },
     })
   })
@@ -632,6 +635,9 @@ const documentRoutes: FastifyPluginAsync = async (fastify) => {
         ocrAttempts: 0,
         ocrError: null,
         ocrFinishedAt: null,
+        // Auch die QR-Codes gehörten zum alten Bild – ein Beschnitt kann
+        // einen abgeschnitten haben. Nachsehen, wie beim ersten Mal.
+        qrCodes: null,
         // Ohne ocrText: Der gehörte zum alten Bild und wird gerade neu gelesen.
         searchText: buildSearchText({
           title: before.title,
@@ -657,6 +663,7 @@ const documentRoutes: FastifyPluginAsync = async (fastify) => {
         ocrText: row.ocrText,
         ocrMethod: row.ocrMethod,
         ocrError: row.ocrError,
+        qrCodes: qrCodesAusSpalte(row.qrCodes),
       },
     })
   })

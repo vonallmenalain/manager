@@ -622,6 +622,20 @@ und der Router öffnet danach genau sie. Weil der Link im Geltungsbereich der We
 auf dem iPhone geht er in Safari auf. Im Papierkorb fehlt das Zeichen: Was gelöscht ist,
 teilt man nicht.
 
+**QR-Codes werden zu Links.** Briefe tragen immer öfter einen QR-Code statt einer langen
+Adresse – die Umfrage, das Kundenportal. Auf dem Bildschirm lässt er sich nicht scannen,
+schon gar nicht mit dem Handy, auf dem er gerade zu sehen ist. Also liest ihn der Server
+(siehe 7, „QR-Codes"), und die App macht ihn auf zwei Wegen antippbar: als Markierung auf
+dem Code selbst in der Vorschau – mindestens 44 Punkte gross, auch wenn der Code kleiner
+erscheint – und als Zeile „Link aus dem QR-Code" gleich unter der Vorschau, mit der
+ausgeschriebenen Adresse ohne `https://` und `www.`. Die Zeile ist der verlässliche Weg:
+Man sieht, wohin es geht, bevor man tippt. Geöffnet wird im Browser (`noopener
+noreferrer`), nicht in der App. Zum Link wird nur, was eine Webadresse ist (`http`,
+`https` oder eine Adresse, die mit `www.` beginnt, siehe `lib/qrLink.ts`). Die
+Zahlungsangaben einer QR-Rechnung, WLAN-Daten, `javascript:` oder `intent:` bleiben
+liegen: Was ein fremder Brief in einem Code mitbringt, soll mit einem Tipp nichts anderes
+tun können, als eine Seite zu öffnen.
+
 ### 6.1a DocBase – die medizinische Sammlung
 
 **Eine zweite App auf derselben Adresse**, unter `manager.alae.app/docbase`. Sie sammelt
@@ -1720,6 +1734,21 @@ Dokumente, deren erkannter Text unlesbar ist – aus dem privaten Bereich oder v
 Nullzeichen –, und schickt sie erneut durch die Erkennung. Von selbst würde sich das nie
 ändern: Ihr Zustand steht auf „fertig". Danach ist der Schritt ein Leerlauf – ein
 Dokument, das einmal richtig gelesen wurde, fällt nie wieder auf.
+
+**QR-Codes.** Nach dem Text sucht derselbe Worker in jedem Dokument des Haushalts nach
+QR-Codes (`ocr/qr.ts`) und legt Inhalt, Seite und Lage als JSON in `documents.qr_codes`
+ab. Die Spalte ist zugleich die Warteschlange: `null` heisst „noch nicht nachgesehen",
+`[]` „keiner da". Deshalb holt der Worker die Dokumente von vor der Einführung von selbst
+nach, das jüngste zuerst. Die Texterkennung geht immer vor, und ein Zuschnitt setzt die
+Spalte zurück. Gelesen wird mit zxing-cpp als WebAssembly (`zxing-wasm`). Es braucht kein
+Systempaket im Image und keine native Erweiterung, und die WASM-Datei kommt aus dem Paket
+selbst, nie von einem CDN. PDFs werden dafür mit 200 dpi in Graustufen gerastert, auch die
+mit Textebene: Der Text steht darin, der Code ist ein Bild. Die Lage wird in Anteilen der
+Seite gespeichert, so wie die Seite angezeigt wird, und passt damit auf jedes
+Vorschaubild. Bei Fotos gehört dazu die EXIF-Ausrichtung: Die Kamera legt das Bild oft
+quer ab und vermerkt die Drehung nur, der Leser sieht die Pixel aber, wie sie in der
+Datei stehen. HEIC und TIFF kann der Leser nicht öffnen. Dort bleibt es bei „keiner da".
+In der DocBase sucht der Worker vorerst nicht: Dort zeigt noch nichts die Codes an.
 
 **Texterkennung auf Abruf – für „Text erkennen und einfügen".** Dieselben Schritte, ohne
 etwas abzulegen: Die App schickt die Datei an `POST /api/texterkennung`, bekommt eine

@@ -1,0 +1,1 @@
+ALTER TABLE `documents` ADD `qr_codes` text;

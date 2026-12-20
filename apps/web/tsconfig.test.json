@@ -20,6 +20,8 @@
     "src/lib/financeJahr.test.ts",
     "src/lib/offline/auftraege.ts",
     "src/lib/offline/auftraege.test.ts",
+    "src/lib/qrLink.ts",
+    "src/lib/qrLink.test.ts",
     "src/lib/shareConstants.ts",
     "src/lib/shareConstants.test.ts",
     "src/lib/shareNote.ts",
