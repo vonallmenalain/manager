@@ -16,10 +16,13 @@ export function Login({
   titel = 'Manager',
   untertitel = 'Unser Haushalt, an einem Ort.',
   zeichen = 'M',
+  hinweis,
 }: {
   titel?: string
   untertitel?: string
   zeichen?: string
+  /** Warum man hier steht – etwa ein geteiltes Dokument, das danach aufgeht. */
+  hinweis?: string
 } = {}) {
   const login = useLogin()
   const [email, setEmail] = useState('')
@@ -40,6 +43,12 @@ export function Login({
           <h1 className="mt-4 text-2xl font-bold">{titel}</h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{untertitel}</p>
         </div>
+
+        {hinweis ? (
+          <p className="mb-6 rounded-xl bg-brand-50 px-4 py-3 text-sm text-brand-900 dark:bg-brand-900/40 dark:text-brand-100">
+            {hinweis}
+          </p>
+        ) : null}
 
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
           <Field

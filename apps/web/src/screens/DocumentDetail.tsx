@@ -8,14 +8,17 @@ import {
   type DocumentStatus,
   type UpdateDocumentInput,
 } from '@manager/shared'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 
 import { CategorySelect } from '../components/CategoryPicker'
 import { DocumentPreview } from '../components/DocumentPreview'
+import { UEBER_DER_NAVIGATION } from '../components/Rueckgaengig'
 import { StatusBadge } from '../components/StatusBadge'
-import { DownloadIcon, PencilIcon } from '../components/icons'
+import { CheckIcon, DownloadIcon, LinkIcon, PencilIcon } from '../components/icons'
 import { saveStateLabel, useAutosave } from '../lib/autosave'
+import { dokumentLink } from '../lib/dokumentLink'
+import { inZwischenablage } from '../lib/zwischenablage'
 import {
   fileUrl,
   useCategories,
@@ -88,28 +91,36 @@ export function DocumentDetail() {
         {/* Herunterladen und Bearbeiten standen als zwei breite Knöpfe unter
             der Vorschau – zwei Handgriffe, die man selten braucht, an der
             Stelle, an der das Dokument selbst stehen sollte. */}
-        <a
-          href={fileUrl(document.id, true)}
-          aria-label="Herunterladen"
-          title="Herunterladen"
-          className="grid size-9 shrink-0 place-items-center rounded-lg text-slate-500 transition active:bg-black/5 dark:text-slate-400 dark:active:bg-white/10"
-        >
-          <DownloadIcon className="size-5" />
-        </a>
-        {/* Was im Papierkorb liegt, wird nicht bearbeitet – erst zurückholen. */}
-        {document.deletedAt ? null : (
-          <button
-            onClick={() => setEditing((value) => !value)}
-            aria-label={editing ? 'Bearbeiten schliessen' : 'Bearbeiten'}
-            aria-pressed={editing}
-            title="Bearbeiten"
-            className={`grid size-9 shrink-0 place-items-center rounded-lg transition active:bg-black/5 dark:active:bg-white/10 ${
-              editing ? 'text-brand-700 dark:text-brand-300' : 'text-slate-500 dark:text-slate-400'
-            }`}
+        {/* Die Zeichen stehen ohne Abstand beieinander: Jedes hat seine
+            eigene Tippfläche, und mit dem Teilen sind es drei – der Titel
+            daneben soll dafür nicht noch schmaler werden. */}
+        <div className="-mr-1.5 flex shrink-0">
+          {/* Geteilt wird, was im Haushalt liegt – nicht, was im Papierkorb
+              wartet. */}
+          {document.deletedAt ? null : <LinkKopieren id={document.id} />}
+          <a
+            href={fileUrl(document.id, true)}
+            aria-label="Herunterladen"
+            title="Herunterladen"
+            className="grid size-9 shrink-0 place-items-center rounded-lg text-slate-500 transition active:bg-black/5 dark:text-slate-400 dark:active:bg-white/10"
           >
-            <PencilIcon className="size-5" />
-          </button>
-        )}
+            <DownloadIcon className="size-5" />
+          </a>
+          {/* Was im Papierkorb liegt, wird nicht bearbeitet – erst zurückholen. */}
+          {document.deletedAt ? null : (
+            <button
+              onClick={() => setEditing((value) => !value)}
+              aria-label={editing ? 'Bearbeiten schliessen' : 'Bearbeiten'}
+              aria-pressed={editing}
+              title="Bearbeiten"
+              className={`grid size-9 shrink-0 place-items-center rounded-lg transition active:bg-black/5 dark:active:bg-white/10 ${
+                editing ? 'text-brand-700 dark:text-brand-300' : 'text-slate-500 dark:text-slate-400'
+              }`}
+            >
+              <PencilIcon className="size-5" />
+            </button>
+          )}
+        </div>
       </div>
 
       {document.deletedAt ? (
@@ -229,6 +240,69 @@ export function DocumentDetail() {
         </button>
       )}
     </div>
+  )
+}
+
+/** Wie lange „Link kopiert" stehen bleibt. */
+const KOPIERT_MS = 2500
+
+/**
+ * Teilen: Der Link auf dieses Dokument kommt in die Zwischenablage.
+ *
+ * Bewusst kein Teilen-Menü des Systems, sondern der Link selbst – den fügt
+ * man ein, wo man will, in WhatsApp wie in einer Mail. Er gibt nichts frei:
+ * Öffnen kann ihn nur, wer im Haushalt ein Konto hat, und wer nicht
+ * angemeldet ist, meldet sich zuerst an (siehe lib/dokumentLink.ts).
+ */
+function LinkKopieren({ id }: { id: string }) {
+  const [kopiert, setKopiert] = useState(0)
+
+  useEffect(() => {
+    if (!kopiert) return
+    const timer = window.setTimeout(() => setKopiert(0), KOPIERT_MS)
+    return () => window.clearTimeout(timer)
+  }, [kopiert])
+
+  async function kopieren() {
+    const link = dokumentLink(window.location.origin, id)
+    if (await inZwischenablage(link)) {
+      // Ein Zähler statt eines Schalters: Ein zweiter Tipp verlängert die
+      // Anzeige, statt sie vorzeitig verschwinden zu lassen.
+      setKopiert((nr) => nr + 1)
+      return
+    }
+    // Verweigert der Browser die Zwischenablage, bleibt der Link zum
+    // Selbstkopieren – markiert, in einem Feld.
+    window.prompt('Link zum Dokument:', link)
+  }
+
+  return (
+    <>
+      <button
+        onClick={() => void kopieren()}
+        aria-label="Link zum Teilen kopieren"
+        title="Link kopieren"
+        className={`grid size-9 shrink-0 place-items-center rounded-lg transition active:bg-black/5 dark:active:bg-white/10 ${
+          kopiert ? 'text-brand-700 dark:text-brand-300' : 'text-slate-500 dark:text-slate-400'
+        }`}
+      >
+        {kopiert ? <CheckIcon className="size-5" /> : <LinkIcon className="size-5" />}
+      </button>
+      {/* Steht dort, wo auch „Rückgängig" erscheint: über der Navigation,
+          gut sichtbar, ohne etwas zu verdecken, das man gerade braucht. */}
+      <div
+        role="status"
+        aria-live="polite"
+        className="pointer-events-none fixed inset-x-0 z-30 px-3"
+        style={UEBER_DER_NAVIGATION}
+      >
+        {kopiert ? (
+          <p className="mx-auto w-full max-w-md rounded-2xl bg-slate-900 px-4 py-3 text-sm text-white shadow-lg dark:bg-slate-100 dark:text-slate-900">
+            Link kopiert – er öffnet das Dokument im Manager.
+          </p>
+        ) : null}
+      </div>
+    </>
   )
 }
 

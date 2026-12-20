@@ -12,6 +12,8 @@
     "src/lib/scan",
     "src/lib/appScopes.ts",
     "src/lib/appScopes.test.ts",
+    "src/lib/dokumentLink.ts",
+    "src/lib/dokumentLink.test.ts",
     "src/lib/einlesen.ts",
     "src/lib/einlesen.test.ts",
     "src/lib/financeJahr.ts",
