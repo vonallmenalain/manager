@@ -29,7 +29,12 @@ const TABS = [
 export function AppShell({ user }: { user: PublicUser }) {
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="pt-safe sticky top-0 z-10 border-b border-slate-200 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-950/90">
+      {/* z-20 und nicht z-10: Das Profilmenü klappt aus der Kopfzeile auf und
+          kommt über deren Ebene nicht hinaus, egal was es selbst angibt. Auf
+          z-10 heben sich im Inhalt die angehefteten Notizen und Verweise, und
+          bei Gleichstand gewinnt, was später im Dokument steht – sie stünden
+          mitten im offenen Menü. */}
+      <header className="pt-safe sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-950/90">
         <div className="mx-auto flex w-full max-w-2xl items-center gap-3 px-4 py-3">
           <ProfileMenu user={user} />
           {/* Oben statt in der Leiste unten: Dort ist kein Platz für einen

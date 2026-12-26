@@ -348,7 +348,8 @@ Frage in zwei, drei Zeilen und führt beim Antippen dorthin, wo man damit weiter
 die ganze Kachel, nicht ein „Alle ansehen" in der Ecke. Technisch ist der Titel der
 Verweis und legt sich mit `::after` über die Kachel: ein echter Link mit Ziel in der
 Statusleiste, kein `onClick` auf einem Kasten. Zeilen mit eigenem Ziel – eine angeheftete
-Notiz – heben sich mit `z-10` darüber und behalten ihres.
+Notiz – heben sich mit `z-10` darüber und behalten ihres. Die Kopfzeile liegt deshalb auf
+`z-20`: Sonst stünden diese Zeilen im aufgeklappten Profilmenü.
 
 Vier Kacheln stehen zur Wahl: **Pendente Dokumente** (die nächsten vier, Fristen zuerst),
 **Zehnter** (offener Betrag und die Monate dazu), **Einkaufsliste** (was noch fehlt) und

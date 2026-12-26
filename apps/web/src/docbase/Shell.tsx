@@ -18,7 +18,9 @@ import { useLogout } from '../lib/session'
 export function Shell({ user }: { user: PublicUser }) {
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="pt-safe sticky top-0 z-10 border-b border-slate-200 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-950/90">
+      {/* z-20 wie im Manager: Das Menü darin muss über allem liegen, was sich
+          im Inhalt mit z-10 hebt. */}
+      <header className="pt-safe sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-950/90">
         <div className="mx-auto flex w-full max-w-2xl items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-2">
             <span className="grid size-8 place-items-center rounded-lg bg-teal-700 text-sm font-bold text-white">
