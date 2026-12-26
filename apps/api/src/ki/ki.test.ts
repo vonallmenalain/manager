@@ -5,6 +5,7 @@ import { after, before, beforeEach, describe, it } from 'node:test'
 
 import Anthropic from '@anthropic-ai/sdk'
 import type {
+  Bereich,
   Category,
   KiAktion,
   KiAuftrag,
@@ -49,10 +50,16 @@ interface Ergebnis {
   aktionen: KiAktion[]
 }
 
-async function frageRoh(person: TestPerson, frage: string, direkt = false): Promise<KiZeile[]> {
+async function frageRoh(
+  person: TestPerson,
+  frage: string,
+  direkt = false,
+  bereich?: Bereich,
+): Promise<KiZeile[]> {
   const antwort = await t.app.inject({
     method: 'POST',
     url: '/api/ki/fragen',
+    query: bereich ? { bereich } : {},
     cookies: person.cookies,
     payload: { frage, direkt },
   })
@@ -63,8 +70,13 @@ async function frageRoh(person: TestPerson, frage: string, direkt = false): Prom
     .map((zeile) => JSON.parse(zeile) as KiZeile)
 }
 
-async function frage(person: TestPerson, text: string, direkt = false): Promise<Ergebnis> {
-  const zeilen = await frageRoh(person, text, direkt)
+async function frage(
+  person: TestPerson,
+  text: string,
+  direkt = false,
+  bereich?: Bereich,
+): Promise<Ergebnis> {
+  const zeilen = await frageRoh(person, text, direkt, bereich)
   const letzte = zeilen.at(-1)
   assert.equal(letzte?.art, 'fertig', JSON.stringify(letzte))
   assert.ok(letzte?.art === 'fertig')
@@ -104,6 +116,7 @@ async function ladeHoch(
   typ: string,
   inhalt: Buffer | string,
   bilder: Buffer[] = [],
+  bereich?: Bereich,
 ) {
   const formular = new FormData()
   formular.append('datei', new Blob([inhalt], { type: typ }), name)
@@ -111,6 +124,7 @@ async function ladeHoch(
   const antwort = await t.app.inject({
     method: 'POST',
     url: '/api/ki/dateien',
+    query: bereich ? { bereich } : {},
     cookies: person.cookies,
     payload: formular,
   })
@@ -508,8 +522,8 @@ describe('Dokumente', () => {
 })
 
 describe('Werkzeuge', () => {
-  it('beschreibt sie so, wie der Anbieter es verlangt', () => {
-    const { tools } = ki.anfragen.at(-1)?.koerper as {
+  const beschreibtGut = (anfrage: Anfrage | undefined): void => {
+    const { tools } = anfrage?.koerper as {
       tools: { name: string; description: string; input_schema: Record<string, unknown> }[]
     }
     assert.equal(new Set(tools.map((tool) => tool.name)).size, tools.length)
@@ -519,7 +533,16 @@ describe('Werkzeuge', () => {
       assert.equal(schema.type, 'object', name)
       for (const verboten of ['$schema', 'anyOf', 'oneOf', 'allOf']) assert.ok(!(verboten in schema), name)
     }
-  })
+  }
+
+  for (const bereich of ['manager', 'docbase'] as const) {
+    it(`beschreibt sie so, wie der Anbieter es verlangt: ${bereich}`, async () => {
+      ki.plane(sagt('Hallo.'))
+      await frage(t.beat, 'Hallo', false, bereich)
+      beschreibtGut(ki.anfragen.at(-1))
+      await ruf(t.beat, 'DELETE', `/api/ki/gespraech?bereich=${bereich}`)
+    })
+  }
 })
 
 describe('Finanzen, Haus und Putzhilfe', () => {
@@ -738,6 +761,250 @@ describe('Android-Widget', () => {
     assert.equal((await ruf(t.anna, 'POST', '/api/widget/ki/auftraege', { frage: 'x' })).status, 401)
     const fremd = await widget('/api/widget/ki/auftraege', { frage: 'x' }, 'x'.repeat(43))
     assert.equal(fremd.statusCode, 401)
+  })
+})
+
+describe('DocBase', () => {
+  const IN_DOCBASE = '?bereich=docbase'
+  /** Im Haushalt: Woran der Assistent der DocBase nicht herankommen darf. */
+  let haushalt: { dokument: string; notiz: string; kategorie: string }
+
+  const inDocbase = (text: string, direkt = true) => frage(t.anna, text, direkt, 'docbase')
+  const stand = async (bereich: Bereich): Promise<KiStand> =>
+    (await ruf<KiStand>(t.anna, 'GET', `/api/ki?bereich=${bereich}`)).body
+  const kategorien = async (bereich: Bereich): Promise<Category[]> =>
+    (await ruf<{ categories: Category[] }>(t.anna, 'GET', `/api/categories?bereich=${bereich}`)).body
+      .categories
+  const sammlung = async () => ({
+    dokumente: (await ruf<{ documents: ManagedDocument[] }>(t.anna, 'GET', `/api/documents${IN_DOCBASE}`))
+      .body.documents,
+    notizen: (await ruf<{ notes: Note[] }>(t.beat, 'GET', `/api/notes${IN_DOCBASE}`)).body.notes,
+  })
+
+  /** Alles im Haushalt, um danach zu sehen, dass sich nichts bewegt hat. */
+  const abbildHaushalt = async (): Promise<string> =>
+    JSON.stringify([await dokumente(), await notizen(), await kategorien('manager'), await liste()])
+
+  before(async () => {
+    const [dokument] = await dokumente()
+    const [notiz] = await notizen()
+    const [kategorie] = await kategorien('manager')
+    assert.ok(dokument && notiz && kategorie)
+    haushalt = { dokument: dokument.id, notiz: notiz.id, kategorie: kategorie.id }
+  })
+  beforeEach(async () => {
+    for (const bereich of ['manager', 'docbase']) {
+      await ruf(t.anna, 'DELETE', `/api/ki/gespraech?bereich=${bereich}`)
+    }
+  })
+
+  it('führt je Bereich ein eigenes Gespräch', async () => {
+    await ladeHoch(t.anna, 'studie.txt', 'text/plain', 'Studie', [], 'docbase')
+    ki.plane(sagt('In der Sammlung.'), sagt('Im Haushalt.'))
+    await inDocbase('Was ist das?')
+    await frage(t.anna, 'Und hier?')
+
+    const [docbase, manager] = [await stand('docbase'), await stand('manager')]
+    assert.deepEqual(docbase.verlauf.map((eintrag) => eintrag.antwort), ['In der Sammlung.'])
+    assert.deepEqual(manager.verlauf.map((eintrag) => eintrag.antwort), ['Im Haushalt.'])
+    // Der zweiten Frage ist von der ersten nichts anzumerken.
+    assert.ok(!JSON.stringify(ki.anfragen.at(-1)?.koerper.messages).includes('Studie'))
+
+    await ruf(t.anna, 'DELETE', '/api/ki/gespraech')
+    assert.equal((await stand('manager')).verlauf.length, 0)
+    assert.equal((await stand('docbase')).verlauf.length, 1)
+  })
+
+  it('beantwortet in beiden gleichzeitig eine Frage', async () => {
+    let weiter = (): void => {}
+    ki.plane({ ...sagt('Dauerte.'), warte: new Promise<void>((fertig) => (weiter = fertig)) })
+    const lange = inDocbase('Denk nach')
+    while (!(await stand('docbase')).laeuft) await new Promise((fertig) => setTimeout(fertig, 5))
+    while (ki.anfragen.at(-1)?.koerper.messages?.at(-1).content.at(-1).text !== 'Denk nach') {
+      await new Promise((fertig) => setTimeout(fertig, 5))
+    }
+    assert.equal((await stand('manager')).laeuft, false)
+    ki.plane(sagt('Schnell.'))
+    assert.equal((await frage(t.anna, 'Kurz')).eintrag.antwort, 'Schnell.')
+    weiter()
+    assert.equal((await lange).eintrag.antwort, 'Dauerte.')
+  })
+
+  it('kennt nur Werkzeuge für Dokumente, Notizen und Kategorien', async () => {
+    ki.plane(sagt('Hallo.'))
+    await inDocbase('Hallo')
+    const { tools, system, messages } = ki.anfragen.at(-1)?.koerper as {
+      tools: { name: string; input_schema: { properties: Record<string, unknown> } }[]
+      system: { text: string }[]
+      messages: unknown[]
+    }
+    assert.deepEqual(tools.map((tool) => tool.name).sort(), [
+      'dokument_ablegen',
+      'dokument_aendern',
+      'dokument_lesen',
+      'dokument_loeschen',
+      'dokument_zurueckholen',
+      'dokumente_suchen',
+      'kategorie_loeschen',
+      'kategorie_speichern',
+      'notiz_aendern',
+      'notiz_anlegen',
+      'notiz_lesen',
+      'notiz_loeschen',
+      'notizen_suchen',
+      'rueckgaengig',
+      'stammdaten_lesen',
+    ])
+    const ablegen = tools.find((tool) => tool.name === 'dokument_ablegen')
+    assert.deepEqual(Object.keys(ablegen?.input_schema.properties ?? {}).sort(), [
+      'datei',
+      'datum',
+      'kategorie_id',
+      'notiz',
+      'titel',
+      'trotz_doppel',
+    ])
+    assert.match(system[0]?.text ?? '', /«DocBase», einer Sammlung zu medizinischen Themen/)
+    // Aus dem Haushalt steht nichts dabei: keine Kategorien, Personen oder Abteilungen.
+    const text = JSON.stringify(messages)
+    assert.ok(!text.includes(haushalt.kategorie) && !text.includes(t.beat.id))
+    assert.ok(!text.includes('abteilungen') && !text.includes('personen'))
+  })
+
+  it('legt in der Sammlung ab, und nur dort', async () => {
+    const vorher = await abbildHaushalt()
+    const { status } = await ladeHoch(t.anna, 'studie.txt', 'text/plain', 'EKG bei Sportlern', [], 'docbase')
+    assert.equal(status, 201)
+    // Auch solange sie nur im Gespräch liegt, verlässt sie den Ordner der DocBase nicht.
+    assert.equal(readdirSync(join(t.ordner, 'ablage', 'DocBase', '.ki')).length, 1)
+    assert.equal((await stand('manager')).dateien.length, 0)
+
+    ki.plane(
+      ruft(['kategorie_speichern', { name: 'Kardiologie' }]),
+      ruft([
+        'dokument_ablegen',
+        // Die Felder des Haushalts gibt es hier nicht. Nennt die KI sie trotzdem, fallen sie weg.
+        { datei: 'D1', titel: 'EKG bei Sportlern', kategorie_id: 'V1', betrag_chf: 12, status: 'erledigt' },
+      ]),
+      sagt('Abgelegt.'),
+    )
+    const { aktionen } = await inDocbase('Neue Kategorie Kardiologie, dort ablegen')
+    const abgelegt = (await sammlung()).dokumente.find((dokument) => dokument.title === 'EKG bei Sportlern')
+    assert.ok(abgelegt)
+    assert.equal(abgelegt.amountCents, null)
+    assert.equal(abgelegt.status, 'pendent')
+    const kardiologie = (await kategorien('docbase')).find(({ name }) => name === 'Kardiologie')
+    assert.equal(abgelegt.categoryId, kardiologie?.id)
+    assert.equal(aktionen[1]?.pfad, `/${abgelegt.id}`)
+    assert.deepEqual(aktionen[1]?.zeilen.map(({ name }) => name), ['Titel', 'Datei', 'Kategorie', 'Datum'])
+    assert.equal(await abbildHaushalt(), vorher)
+
+    ki.plane(
+      ruft(['dokumente_suchen', { suche: 'sportler' }], ['dokument_lesen', { id: abgelegt.id }]),
+      sagt('Gefunden.'),
+    )
+    await inDocbase('Was habe ich zu Sportlern?')
+    const [suche, gelesen] = ergebnisse(ki.anfragen.at(-1))
+    assert.equal(suche?.inhalt.treffer_insgesamt, 1)
+    assert.equal(gelesen?.inhalt.kategorie, 'Kardiologie')
+    assert.ok(!('betrag_chf' in (gelesen?.inhalt ?? {})) && !('zustaendig' in (gelesen?.inhalt ?? {})))
+
+    assert.equal((await karte(t.anna, aktionen[1] as KiAktion, 'rueckgaengig')).status, 200)
+    assert.ok(!(await sammlung()).dokumente.some(({ id }) => id === abgelegt.id))
+  })
+
+  it('erfasst, ändert und löscht Notizen der Sammlung', async () => {
+    const vorher = await abbildHaushalt()
+    ki.plane(ruft(['notiz_anlegen', { titel: 'Reanimation', punkte: ['30:2'] }]), sagt('Erfasst.'))
+    const { aktionen } = await inDocbase('Checkliste Reanimation')
+    // Beat sieht sie auch: Die Sammlung gehört allen.
+    const notiz = (await sammlung()).notizen.find(({ title }) => title === 'Reanimation')
+    assert.ok(notiz)
+    assert.equal(aktionen[0]?.pfad, `/?notiz=${notiz.id}`)
+
+    ki.plane(
+      ruft(['notiz_aendern', { id: notiz.id, titel: 'BLS', punkte: [{ text: 'AED', aktion: 'hinzufuegen' }] }]),
+      sagt('Ergänzt.'),
+    )
+    const geaendert = await inDocbase('Ergänze AED')
+    assert.equal((await sammlung()).notizen.find(({ id }) => id === notiz.id)?.title, 'BLS')
+    const zurueck = await karte(t.anna, geaendert.aktionen[0] as KiAktion, 'rueckgaengig')
+    assert.equal(zurueck.status, 200, zurueck.body.error?.message)
+    assert.equal((await sammlung()).notizen.find(({ id }) => id === notiz.id)?.body, '[ ] 30:2')
+
+    ki.plane(ruft(['notiz_loeschen', { id: notiz.id }]), sagt('Weg.'))
+    await inDocbase('Lösch sie')
+    assert.ok(!(await sammlung()).notizen.some(({ id }) => id === notiz.id))
+    assert.equal(await abbildHaushalt(), vorher)
+  })
+
+  it('kommt nicht an den Haushalt heran', async () => {
+    const vorher = await abbildHaushalt()
+    const { dokument, notiz, kategorie } = haushalt
+    ki.plane(
+      ruft(
+        ['dokument_lesen', { id: dokument }],
+        ['dokument_aendern', { id: dokument, titel: 'x' }],
+        ['dokument_loeschen', { id: dokument }],
+        ['notiz_lesen', { id: notiz }],
+        ['notiz_aendern', { id: notiz, titel: 'x' }],
+        ['notiz_loeschen', { id: notiz }],
+        ['kategorie_speichern', { id: kategorie, name: 'x' }],
+        ['kategorie_speichern', { name: 'x', hauptkategorie_id: kategorie }],
+        ['kategorie_loeschen', { id: kategorie }],
+        ['notiz_anlegen', { titel: 'x', kategorie_id: kategorie }],
+        ['einkauf_hinzufuegen', { eintraege: [{ text: 'Milch' }] }],
+        ['einkaufsliste_lesen', {}],
+        ['finanzen_lesen', { jahr: 2026 }],
+      ),
+      ruft(['dokumente_suchen', { kategorie_id: kategorie }], ['notizen_suchen', { kategorie_id: kategorie }]),
+      sagt('Das liegt im Manager.'),
+    )
+    const { aktionen } = await inDocbase('Räum den Haushalt auf')
+    assert.deepEqual(aktionen, [])
+    const [abgelehnt, gesucht] = [ergebnisse(ki.anfragen.at(-2)), ergebnisse(ki.anfragen.at(-1))]
+    assert.equal(abgelehnt.length, 13)
+    for (const { inhalt, fehler } of abgelehnt) {
+      assert.ok(fehler)
+      assert.match(String(inhalt.fehler), /gibt es nicht\.$/)
+    }
+    assert.deepEqual([gesucht[0]?.inhalt.treffer_insgesamt, gesucht[1]?.inhalt.anzahl], [0, 0])
+    assert.equal(await abbildHaushalt(), vorher)
+  })
+
+  it('bleibt auch für den Assistenten des Haushalts verschlossen', async () => {
+    const [kategorie] = await kategorien('docbase')
+    const notiz = (
+      await ruf<{ note: Note }>(t.anna, 'POST', '/api/notes', { title: 'Befund', bereich: 'docbase' })
+    ).body.note
+    assert.ok(kategorie)
+    ki.plane(
+      ruft(
+        ['notiz_lesen', { id: notiz.id }],
+        ['notiz_loeschen', { id: notiz.id }],
+        ['kategorie_loeschen', { id: kategorie.id }],
+        ['notiz_anlegen', { titel: 'x', kategorie_id: kategorie.id }],
+      ),
+      sagt('Gibt es hier nicht.'),
+    )
+    const { aktionen } = await frage(t.anna, 'Was steht im Befund?', true)
+    assert.deepEqual(aktionen, [])
+    assert.ok(ergebnisse(ki.anfragen.at(-1)).every(({ fehler }) => fehler))
+    assert.ok((await sammlung()).notizen.some(({ id }) => id === notiz.id))
+  })
+
+  it('führt eine Karte dort aus, wo sie entstanden ist, egal woher der Klick kommt', async () => {
+    ki.plane(ruft(['notiz_anlegen', { titel: 'Sepsis', text: 'qSOFA' }]), sagt('Bitte bestätigen.'))
+    const { aktionen } = await inDocbase('Notiz zu Sepsis', false)
+    const vorher = await abbildHaushalt()
+    assert.equal((await karte(t.anna, aktionen[0] as KiAktion, 'bestaetigen')).status, 200)
+    assert.ok((await sammlung()).notizen.some(({ title }) => title === 'Sepsis'))
+    assert.equal(await abbildHaushalt(), vorher)
+  })
+
+  it('lehnt einen Bereich ab, den es nicht gibt', async () => {
+    assert.equal((await ruf(t.anna, 'GET', '/api/ki?bereich=praxis')).status, 400)
+    assert.equal((await ruf(t.anna, 'POST', '/api/ki/fragen?bereich=', { frage: 'Hallo' })).status, 400)
   })
 })
 

@@ -2,17 +2,18 @@
  * Die Dateien eines Gesprächs: das Original und, bei Bildern, die Fassungen,
  * die der Browser für die KI verkleinert hat.
  *
- * Sie liegen in der Freigabe unter `.ki`, nicht in `.tmp`: Dort räumt der
- * Server nach sechs Stunden auf, ein Gespräch darf aber länger dauern.
+ * Sie liegen in der Ablage ihres Bereichs unter `.ki`, nicht in `.tmp`: Dort
+ * räumt der Server nach sechs Stunden auf, ein Gespräch darf aber länger dauern.
  */
 import { randomUUID } from 'node:crypto'
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import {
-  DEFAULT_BEREICH,
+  BEREICHE,
   formatFileSize,
   KI_BILDER_MAX,
+  type Bereich,
   type KiDatei,
   type KiLesbar,
 } from '@manager/shared'
@@ -25,7 +26,7 @@ import { storageRoot, type StoredUpload } from '../lib/storage.js'
 import { ALTE_OFFICE_TYPEN, eingebetteterText } from '../ocr/office.js'
 import { KiFehler } from './zugang.js'
 
-const ORDNER = join(storageRoot(DEFAULT_BEREICH), '.ki')
+const ordnerVon = (bereich: Bereich): string => join(storageRoot(bereich), '.ki')
 
 /**
  * Grössere PDF sieht die KI nicht an. Der Anbieter nimmt höchstens 32 MB je
@@ -41,12 +42,14 @@ const MAX_TEXT = 60_000
 /** So viele Tokens braucht ein Bild höchstens, siehe lib/kiBilder.ts in der App. */
 export const BILD_TOKENS = 4900
 
-function pfadVon(id: string): string {
-  return join(ORDNER, id)
+type Ablageort = Pick<KiDateiRow, 'id' | 'bereich'>
+
+export function originalPfad({ id, bereich }: Ablageort): string {
+  return join(ordnerVon(bereich as Bereich), id)
 }
 
-function bildPfad(id: string, index: number): string {
-  return join(ORDNER, `${id}-${index}.jpg`)
+function bildPfad(ort: Ablageort, index: number): string {
+  return `${originalPfad(ort)}-${index}.jpg`
 }
 
 /** Steht in `tokens`, wenn die KI ein PDF nicht im Original ansehen kann. */
@@ -97,6 +100,7 @@ export async function wartendeDateien(gespraechId: string): Promise<KiDateiRow[]
 /** Aus einem hochgeladenen Original samt Bildern wird eine Datei des Gesprächs. */
 export async function nimmDateiAuf(
   gespraechId: string,
+  bereich: Bereich,
   datei: { name: string; mimeType: string; stored: StoredUpload; bilder: readonly Buffer[] },
 ): Promise<KiDateiRow> {
   const vorhanden = await dateienVon(gespraechId)
@@ -108,15 +112,15 @@ export async function nimmDateiAuf(
     )
   }
 
-  const id = randomUUID()
-  await mkdir(ORDNER, { recursive: true })
-  await rename(datei.stored.tempPath, pfadVon(id))
-  for (const [index, bild] of datei.bilder.entries()) await writeFile(bildPfad(id, index), bild)
+  const ort = { id: randomUUID(), bereich }
+  await mkdir(ordnerVon(bereich), { recursive: true })
+  await rename(datei.stored.tempPath, originalPfad(ort))
+  for (const [index, bild] of datei.bilder.entries()) await writeFile(bildPfad(ort, index), bild)
 
   const inserted = await db
     .insert(kiDateien)
     .values({
-      id,
+      ...ort,
       gespraechId,
       // In derselben Anweisung gezählt: Mehrere Dateien kommen gleichzeitig an.
       nr: sql`(SELECT coalesce(max(${kiDateien.nr}), 0) + 1 FROM ${kiDateien} WHERE ${kiDateien.gespraechId} = ${gespraechId})`,
@@ -134,30 +138,28 @@ export async function nimmDateiAuf(
 
 export async function loescheDatei(row: KiDateiRow): Promise<void> {
   await db.delete(kiDateien).where(eq(kiDateien.id, row.id))
-  await rm(pfadVon(row.id), { force: true })
+  await rm(originalPfad(row), { force: true })
   for (let index = 0; index < row.bilder; index++) {
-    await rm(bildPfad(row.id, index), { force: true })
+    await rm(bildPfad(row, index), { force: true })
   }
-}
-
-export function originalPfad(row: KiDateiRow): string {
-  return pfadVon(row.id)
 }
 
 /** Dateien ohne Zeile in der Datenbank – Reste eines gelöschten Gesprächs. */
 export async function raeumeOrdnerAuf(mindestalterMs: number): Promise<number> {
   const bekannt = new Set((await db.select({ id: kiDateien.id }).from(kiDateien)).map((r) => r.id))
   let entfernt = 0
-  try {
-    for (const name of await readdir(ORDNER)) {
-      if (bekannt.has(name.slice(0, 36))) continue
-      const pfad = join(ORDNER, name)
-      if (Date.now() - (await stat(pfad)).mtimeMs < mindestalterMs) continue
-      await rm(pfad, { force: true })
-      entfernt += 1
+  for (const ordner of BEREICHE.map(ordnerVon)) {
+    try {
+      for (const name of await readdir(ordner)) {
+        if (bekannt.has(name.slice(0, 36))) continue
+        const pfad = join(ordner, name)
+        if (Date.now() - (await stat(pfad)).mtimeMs < mindestalterMs) continue
+        await rm(pfad, { force: true })
+        entfernt += 1
+      }
+    } catch {
+      // Der Ordner entsteht erst mit der ersten Datei.
     }
-  } catch {
-    // Der Ordner entsteht erst mit der ersten Datei.
   }
   return entfernt
 }
@@ -190,13 +192,13 @@ export async function blockFuer(row: KiDateiRow): Promise<Dateiblock[]> {
     case 'bild': {
       const bilder: Dateiblock[] = []
       for (let index = 0; index < row.bilder; index++) {
-        const data = (await readFile(bildPfad(row.id, index))).toString('base64')
+        const data = (await readFile(bildPfad(row, index))).toString('base64')
         bilder.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } })
       }
       return bilder
     }
     case 'pdf': {
-      const data = (await readFile(pfadVon(row.id))).toString('base64')
+      const data = (await readFile(originalPfad(row))).toString('base64')
       return [
         {
           type: 'document',
@@ -223,8 +225,8 @@ export async function blockFuer(row: KiDateiRow): Promise<Dateiblock[]> {
 
 async function lies(row: KiDateiRow): Promise<string> {
   try {
-    if (row.mimeType === 'application/pdf') return extractPdfText(await readFile(pfadVon(row.id)))
-    return (await eingebetteterText(pfadVon(row.id), row.mimeType)) ?? ''
+    if (row.mimeType === 'application/pdf') return extractPdfText(await readFile(originalPfad(row)))
+    return (await eingebetteterText(originalPfad(row), row.mimeType)) ?? ''
   } catch {
     // Geschützt oder beschädigt: Ablegen lässt sie sich trotzdem.
     return ''
@@ -255,7 +257,7 @@ export async function pruefeUmfang(rows: readonly KiDateiRow[]): Promise<void> {
   for (const row of rows) {
     if (lesbarkeit(row) === 'pdf') bytes += row.sizeBytes
     for (let index = 0; index < row.bilder; index++) {
-      bytes += (await stat(bildPfad(row.id, index))).size
+      bytes += (await stat(bildPfad(row, index))).size
     }
   }
   if (bytes > MAX_GESPRAECH_BYTES) {

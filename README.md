@@ -99,7 +99,8 @@ In die Sammlung der DocBase kommt man auf drei Wegen: **Dokument scannen**,
 **Datei wählen** und **Notiz** oder **Checkliste erstellen**. Die Notiz ist dieselbe
 wie im Manager, nur mit einer **Kategorie** – sie steht als Kachel zwischen den Dokumenten und
 folgt demselben Filter wie sie. Ein „nur für mich" gibt es in der Sammlung
-nicht: Wer sie öffnen darf, sieht alles darin.
+nicht: Wer sie öffnen darf, sieht alles darin. Auch die DocBase hat einen **KI
+Assistenten**. Er kennt nur die Sammlung und kommt an den Haushalt nicht heran.
 
 ## Lokal entwickeln
 

@@ -8,7 +8,7 @@ import {
   type Note,
 } from '@manager/shared'
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 
 import { NewCategoryDialog } from '../../components/CategoryPicker'
 import { DocumentTile } from '../../components/DocumentTile'
@@ -107,6 +107,19 @@ export function Library() {
       { replace: true, state: null },
     )
   }, [location.state, location.pathname, location.search, navigate])
+
+  // Eine Karte des KI Assistenten nennt nur die Kennung. Gesucht wird ohne
+  // Filter: Ein gesetzter soll nicht verhindern, dass die Notiz aufgeht.
+  const [params, setParams] = useSearchParams()
+  const gewuenscht = params.get('notiz')
+  const alleNotizen = useNotes({ bereich: 'docbase' }, gewuenscht !== null)
+  const gefunden = alleNotizen.data?.notes.find((note) => note.id === gewuenscht)
+  useEffect(() => {
+    // Erst wenn frisch geladen ist: Die Notiz ist oft eben erst entstanden.
+    if (!gewuenscht || alleNotizen.isFetching) return
+    if (gefunden) setNotiz(gefunden)
+    setParams({}, { replace: true })
+  }, [gewuenscht, gefunden, alleNotizen.isFetching, setParams])
 
   const categories = useCategories('docbase')
   const gesucht = {

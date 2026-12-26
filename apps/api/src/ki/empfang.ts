@@ -10,7 +10,6 @@ import { randomUUID } from 'node:crypto'
 import {
   ALLOWED_FILES_LABEL,
   API_ERROR_CODES,
-  DEFAULT_BEREICH,
   isAllowedMimeType,
   KI_BILDER_JE_DATEI,
   KI_DATEIEN_JE_FRAGE,
@@ -23,6 +22,7 @@ import { apiError } from '../lib/errors.js'
 import { discardUpload, storeTemporarily, type StoredUpload } from '../lib/storage.js'
 import { nimmDateiAuf, toApiDatei, wartendeDateien } from './dateien.js'
 import { holeGespraech } from './gespraech.js'
+import type { Platz } from './umgebung.js'
 import { KiFehler } from './zugang.js'
 
 /** Ein für die KI verkleinertes Bild. Die App bleibt weit darunter. */
@@ -31,7 +31,7 @@ const MAX_BILD_BYTES = 4 * 1024 * 1024
 export async function empfangeDatei(
   request: FastifyRequest,
   reply: FastifyReply,
-  userId: string,
+  platz: Platz,
 ): Promise<FastifyReply> {
   let stored: StoredUpload | null = null
   let name = ''
@@ -58,7 +58,7 @@ export async function empfangeDatei(
       }
       mimeType = typ
       name = teil.filename
-      stored = await storeTemporarily(DEFAULT_BEREICH, teil.file, randomUUID())
+      stored = await storeTemporarily(platz.bereich, teil.file, randomUUID())
       if (teil.file.truncated) {
         throw new KiFehler(
           `Die Datei ist grösser als ${Math.round(MAX_UPLOAD_BYTES / 1024 / 1024)} MB.`,
@@ -75,11 +75,16 @@ export async function empfangeDatei(
       )
     }
 
-    const gespraech = await holeGespraech(userId)
+    const gespraech = await holeGespraech(platz)
     if ((await wartendeDateien(gespraech.id)).length >= KI_DATEIEN_JE_FRAGE) {
       throw new KiFehler(`Höchstens ${KI_DATEIEN_JE_FRAGE} Dateien auf einmal.`, 'datei')
     }
-    const row = await nimmDateiAuf(gespraech.id, { name, mimeType, stored, bilder })
+    const row = await nimmDateiAuf(gespraech.id, platz.bereich, {
+      name,
+      mimeType,
+      stored,
+      bilder,
+    })
     return await reply.status(201).send({ datei: toApiDatei(row) })
   } catch (error) {
     if (stored) await discardUpload(stored.tempPath)

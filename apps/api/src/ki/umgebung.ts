@@ -1,12 +1,17 @@
-import type { ApiError } from '@manager/shared'
+import type { ApiError, Bereich } from '@manager/shared'
 import type { FastifyInstance } from 'fastify'
 
 import { SESSION_COOKIE } from '../auth/session.js'
 import { WerkzeugFehler, type Ruf, type Umgebung } from './werkzeuge/typen.js'
 
-/** Wer fragt – und mit welcher Sitzung. */
-export interface Person {
+/** Wem ein Gespräch gehört und in welcher App es geführt wird. */
+export interface Platz {
   userId: string
+  bereich: Bereich
+}
+
+/** Wer fragt, wo, und mit welcher Sitzung. */
+export interface Person extends Platz {
   name: string
   sitzung: string
 }
@@ -49,6 +54,7 @@ export function umgebungFuer(
 ): Umgebung {
   return {
     userId: person.userId,
+    bereich: person.bereich,
     gespraechId,
     heute: heute(),
     ruf: rufer(app, person.sitzung),

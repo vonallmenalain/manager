@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import '../index.css'
 import { startAppUpdate } from '../lib/appUpdate'
+import { kiSitzung } from '../lib/kiSitzung'
 import { offlineStarten } from '../lib/offline/start'
 import { GERAET_GC_MS } from '../lib/offline/zwischenspeicher'
 
@@ -20,8 +21,11 @@ const queryClient = new QueryClient({
   },
 })
 
-// Wie beim Manager: Der Worker läuft an, bevor irgendetwas gezeichnet wird.
-startAppUpdate({ speichert: () => queryClient.isMutating() > 0 })
+// Wie beim Manager: Der Worker läuft an, bevor irgendetwas gezeichnet wird, und
+// ein diktierter Text im KI Assistenten soll ein Neuladen überstehen.
+startAppUpdate({
+  speichert: () => queryClient.isMutating() > 0 || kiSitzung().entwurf.trim() !== '',
+})
 
 const container = document.getElementById('root')
 if (!container) throw new Error('Wurzelelement #root nicht gefunden')

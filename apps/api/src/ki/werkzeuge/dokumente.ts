@@ -3,7 +3,7 @@ import { createReadStream } from 'node:fs'
 
 import {
   categoryLabel,
-  DEFAULT_BEREICH,
+  DEFAULT_DOCUMENT_STATUS,
   DOCUMENT_STATUS_LABELS,
   DOCUMENT_STATUSES,
   fileKindLabel,
@@ -49,10 +49,14 @@ import {
 /** So viel vom erkannten Text kommt auf einmal. */
 const TEXT_STUECK = 15_000
 
-/** Nur Dokumente des Haushalts. Die der DocBase gibt es für den Assistenten nicht. */
-async function verlangeDokument(id: string, papierkorb: boolean): Promise<void> {
+/** Wohin die Karte eines Dokuments führt. */
+const seiteVon = (id: string, u: Umgebung): string =>
+  u.bereich === 'docbase' ? `/${id}` : `/dokumente/${id}`
+
+/** Nur Dokumente des eigenen Bereichs. Die anderen gibt es für den Assistenten nicht. */
+async function verlangeDokument(id: string, papierkorb: boolean, u: Umgebung): Promise<void> {
   const row = await findAnyDocument(id)
-  if (!row || row.bereich !== DEFAULT_BEREICH) {
+  if (!row || row.bereich !== u.bereich) {
     throw new WerkzeugFehler('Dieses Dokument gibt es nicht.')
   }
   if (!papierkorb && row.deletedAt) {
@@ -82,22 +86,36 @@ export async function findeDatei(name: string, u: Umgebung): Promise<KiDateiRow>
 
 export const dateiFeld = z.string().max(10).describe('Eine hochgeladene Datei, z.B. "D1".')
 
-function zeige(
-  dokument: ManagedDocument,
-  kategorien: readonly Category[],
-  personen: readonly PublicUser[],
-) {
+interface Zuordnung {
+  kategorien: readonly Category[]
+  /** Fehlt in der DocBase: Dort ist niemand zuständig, und es gibt nichts zu bezahlen. */
+  personen: readonly PublicUser[] | null
+}
+
+async function ladeZuordnung(u: Umgebung): Promise<Zuordnung> {
+  const [kategorien, personen] = await Promise.all([
+    ladeKategorien(u),
+    u.bereich === 'docbase' ? null : ladePersonen(u.ruf),
+  ])
+  return { kategorien, personen }
+}
+
+function zeige(dokument: ManagedDocument, { kategorien, personen }: Zuordnung) {
   return {
     id: dokument.id,
     titel: dokument.title,
     datum: dokument.docDate,
-    absender: dokument.vendor,
-    betrag_chf: dokument.amountCents === null ? null : dokument.amountCents / 100,
-    faellig_am: dokument.dueDate,
-    status: dokument.status,
+    ...(personen
+      ? {
+          absender: dokument.vendor,
+          betrag_chf: dokument.amountCents === null ? null : dokument.amountCents / 100,
+          faellig_am: dokument.dueDate,
+          status: dokument.status,
+          zustaendig:
+            personen.find((person) => person.id === dokument.assignedTo)?.name ?? 'beide',
+        }
+      : {}),
     kategorie: categoryLabel(kategorien, dokument.categoryId),
-    zustaendig:
-      personen.find((person) => person.id === dokument.assignedTo)?.name ?? 'beide',
     hochgeladen_am: dokument.uploadedAt.slice(0, 10),
     ...(dokument.notes ? { notiz: dokument.notes } : {}),
     ...(dokument.deletedAt ? { im_papierkorb: true } : {}),
@@ -141,6 +159,7 @@ export const DOKUMENT_WERKZEUGE: Werkzeug[] = [
     }),
     async lies(eingabe, u) {
       const frage = new URLSearchParams({
+        bereich: u.bereich,
         limit: String(eingabe.anzahl),
         offset: String(eingabe.ab),
         ...(eingabe.suche ? { q: eingabe.suche } : {}),
@@ -150,17 +169,16 @@ export const DOKUMENT_WERKZEUGE: Werkzeug[] = [
         ...(eingabe.jahr ? { year: String(eingabe.jahr) } : {}),
         ...(eingabe.papierkorb ? { deleted: 'nur' } : {}),
       })
-      const [antwort, kategorien, personen] = await Promise.all([
+      const [antwort, zuordnung] = await Promise.all([
         u.ruf<{ documents: ManagedDocument[]; total: number }>('GET', `/api/documents?${frage}`),
-        ladeKategorien(u.ruf),
-        ladePersonen(u.ruf),
+        ladeZuordnung(u),
       ])
       const summe = antwort.documents.reduce((bisher, d) => bisher + (d.amountCents ?? 0), 0)
       return {
         treffer_insgesamt: antwort.total,
         gezeigt: antwort.documents.length,
-        summe_der_gezeigten_chf: summe / 100,
-        dokumente: antwort.documents.map((dokument) => zeige(dokument, kategorien, personen)),
+        ...(zuordnung.personen ? { summe_der_gezeigten_chf: summe / 100 } : {}),
+        dokumente: antwort.documents.map((dokument) => zeige(dokument, zuordnung)),
       }
     },
   }),
@@ -176,15 +194,11 @@ export const DOKUMENT_WERKZEUGE: Werkzeug[] = [
     }),
     async lies({ id, text_ab }, u) {
       const row = await findAnyDocument(id)
-      await verlangeDokument(id, Boolean(row?.deletedAt))
-      const [dokument, kategorien, personen] = await Promise.all([
-        holeDokument(id, u),
-        ladeKategorien(u.ruf),
-        ladePersonen(u.ruf),
-      ])
+      await verlangeDokument(id, Boolean(row?.deletedAt), u)
+      const [dokument, zuordnung] = await Promise.all([holeDokument(id, u), ladeZuordnung(u)])
       const text = dokument.ocrText ?? ''
       return {
-        ...zeige(dokument, kategorien, personen),
+        ...zeige(dokument, zuordnung),
         dateiart: fileKindLabel(dokument.mimeType),
         text: text.slice(text_ab, text_ab + TEXT_STUECK),
         ...(text.length > text_ab + TEXT_STUECK ? { text_geht_weiter_ab: text_ab + TEXT_STUECK } : {}),
@@ -220,7 +234,7 @@ export const DOKUMENT_WERKZEUGE: Werkzeug[] = [
       datum: angaben.datum.optional(),
       faellig_am: angaben.faellig_am.optional(),
       zustaendig_id: angaben.zustaendig_id.nullable().optional(),
-      status: angaben.status.default('pendent'),
+      status: angaben.status.default(DEFAULT_DOCUMENT_STATUS),
       notiz: angaben.notiz.optional(),
       trotz_doppel: z
         .boolean()
@@ -241,7 +255,7 @@ export const DOKUMENT_WERKZEUGE: Werkzeug[] = [
           .where(
             and(
               eq(documents.sha256, datei.sha256),
-              eq(documents.bereich, DEFAULT_BEREICH),
+              eq(documents.bereich, u.bereich),
               isNull(documents.deletedAt),
             ),
           )
@@ -266,7 +280,7 @@ export const DOKUMENT_WERKZEUGE: Werkzeug[] = [
           ['Betrag', betragCents !== null && franken(betragCents)],
           ['Fällig am', eingabe.faellig_am && tag(eingabe.faellig_am)],
           ['Zuständig', person?.name],
-          ['Status', DOCUMENT_STATUS_LABELS[eingabe.status]],
+          ['Status', eingabe.status && DOCUMENT_STATUS_LABELS[eingabe.status]],
           ['Notiz', eingabe.notiz],
         ),
         async tue() {
@@ -275,12 +289,12 @@ export const DOKUMENT_WERKZEUGE: Werkzeug[] = [
           // Gespräch noch ansehen, und wer die Ablage zurücknimmt, soll sie
           // gleich nochmals anders ablegen können.
           const stored = await storeTemporarily(
-            DEFAULT_BEREICH,
+            u.bereich,
             createReadStream(originalPfad(datei)),
             documentId,
           )
           await intakeDocument({
-            bereich: DEFAULT_BEREICH,
+            bereich: u.bereich,
             documentId,
             stored,
             mimeType: datei.mimeType,
@@ -289,7 +303,8 @@ export const DOKUMENT_WERKZEUGE: Werkzeug[] = [
             docDate: eingabe.datum ?? u.heute,
             categoryId: kategorie.id,
             assignedTo: person?.id ?? null,
-            status: eingabe.status,
+            // In der DocBase gibt es das Feld nicht (docbase.ts), in der Datenbank schon.
+            status: eingabe.status ?? DEFAULT_DOCUMENT_STATUS,
             userId: u.userId,
             vendor: eingabe.absender ?? null,
             amountCents: betragCents,
@@ -301,7 +316,7 @@ export const DOKUMENT_WERKZEUGE: Werkzeug[] = [
           return {
             ergebnis: { id: documentId, titel, kategorie: kategorie.name },
             kennung: documentId,
-            pfad: `/dokumente/${documentId}`,
+            pfad: seiteVon(documentId, u),
             rueckgaengig: {
               schritte: [{ methode: 'DELETE', pfad: `/api/documents/${documentId}` }],
             },
@@ -329,7 +344,7 @@ export const DOKUMENT_WERKZEUGE: Werkzeug[] = [
       notiz: angaben.notiz.nullable().optional(),
     }),
     async bereite(eingabe, u) {
-      await verlangeDokument(eingabe.id, false)
+      await verlangeDokument(eingabe.id, false, u)
       const vorher = await holeDokument(eingabe.id, u)
       const [kategorie, person] = await Promise.all([
         eingabe.kategorie_id === undefined ? null : findeKategorie(eingabe.kategorie_id, u),
@@ -370,7 +385,7 @@ export const DOKUMENT_WERKZEUGE: Werkzeug[] = [
           return {
             ergebnis: { id: eingabe.id },
             kennung: eingabe.id,
-            pfad: `/dokumente/${eingabe.id}`,
+            pfad: seiteVon(eingabe.id, u),
             rueckgaengig: {
               schritte: [
                 {
@@ -393,7 +408,7 @@ export const DOKUMENT_WERKZEUGE: Werkzeug[] = [
     beschreibung: 'Legt ein Dokument in den Papierkorb. Dort bleibt es 30 Tage.',
     eingabe: z.object({ id: kennung }),
     async bereite({ id }, u) {
-      await verlangeDokument(id, false)
+      await verlangeDokument(id, false, u)
       const dokument = await holeDokument(id, u)
       return {
         titel: 'Dokument in den Papierkorb legen',
@@ -421,7 +436,7 @@ export const DOKUMENT_WERKZEUGE: Werkzeug[] = [
     beschreibung: 'Holt ein Dokument aus dem Papierkorb zurück.',
     eingabe: z.object({ id: kennung }),
     async bereite({ id }, u) {
-      await verlangeDokument(id, true)
+      await verlangeDokument(id, true, u)
       const dokument = await holeDokument(id, u)
       return {
         titel: 'Dokument zurückholen',
@@ -431,7 +446,7 @@ export const DOKUMENT_WERKZEUGE: Werkzeug[] = [
           return {
             ergebnis: { id },
             kennung: id,
-            pfad: `/dokumente/${id}`,
+            pfad: seiteVon(id, u),
             rueckgaengig: { schritte: [{ methode: 'DELETE', pfad: `/api/documents/${id}` }] },
           }
         },

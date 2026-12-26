@@ -22,6 +22,20 @@
 }
 
 /*
+ * Der KI Assistent ist in beiden Apps dieselbe Seite. In der DocBase trägt er
+ * deren Farbe: Man soll sehen, in welcher Sammlung er arbeitet.
+ */
+.akzent-docbase {
+  --color-brand-50: var(--color-teal-50);
+  --color-brand-100: var(--color-teal-100);
+  --color-brand-300: var(--color-teal-300);
+  --color-brand-500: var(--color-teal-500);
+  --color-brand-700: var(--color-teal-700);
+  --color-brand-800: var(--color-teal-700);
+  --color-brand-900: var(--color-teal-900);
+}
+
+/*
  * Farben der Diagramme im Bereich Haus.
  *
  * Zwei Gruppen, die nie im selben Balken übereinanderliegen: die vier Sparten

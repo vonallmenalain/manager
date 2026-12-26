@@ -5,7 +5,7 @@
  */
 import { randomUUID } from 'node:crypto'
 
-import type { KiAktion, KiAktionStatus, KiAktionZeile } from '@manager/shared'
+import type { Bereich, KiAktion, KiAktionStatus, KiAktionZeile } from '@manager/shared'
 import { and, asc, eq, sql } from 'drizzle-orm'
 
 import { db } from '../db/index.js'
@@ -13,6 +13,7 @@ import { kiAktionen, kiGespraeche, type KiAktionRow } from '../db/schema.js'
 import {
   abdruck,
   findeWerkzeug,
+  istHeikel,
   WerkzeugFehler,
   type Ausschnitt,
   type Getan,
@@ -30,7 +31,6 @@ interface Rueckweg {
 }
 
 export function toApiAktion(row: KiAktionRow): KiAktion {
-  const werkzeug = findeWerkzeug(row.werkzeug)
   return {
     id: row.id,
     nr: row.nr,
@@ -38,7 +38,7 @@ export function toApiAktion(row: KiAktionRow): KiAktion {
     zeilen: JSON.parse(row.zeilen) as KiAktionZeile[],
     status: row.status as KiAktionStatus,
     meldung: row.meldung,
-    heikel: werkzeug?.art === 'schreiben' && werkzeug.heikel,
+    heikel: istHeikel(row.werkzeug),
     rueckgaengig: row.status === 'erledigt' && row.rueckgaengig !== null,
     pfad: row.status === 'erledigt' ? row.pfad : null,
     betrifft: JSON.parse(row.betrifft) as string[],
@@ -53,15 +53,22 @@ export async function aktionenVon(gespraechId: string): Promise<KiAktionRow[]> {
     .orderBy(asc(kiAktionen.nr))
 }
 
-/** Eine Aktion aus dem eigenen Gespräch – die der anderen Person gibt es hier nicht. */
-export async function findeAktion(id: string, userId: string): Promise<KiAktionRow | null> {
+/**
+ * Eine Aktion aus einem eigenen Gespräch – die der anderen Person gibt es hier
+ * nicht. Dazu der Bereich des Gesprächs: Nur dort darf sie wirken.
+ */
+export async function findeAktion(
+  id: string,
+  userId: string,
+): Promise<{ gespraechId: string; bereich: Bereich } | null> {
   const rows = await db
-    .select({ aktion: kiAktionen })
+    .select({ gespraechId: kiAktionen.gespraechId, bereich: kiGespraeche.bereich })
     .from(kiAktionen)
     .innerJoin(kiGespraeche, eq(kiAktionen.gespraechId, kiGespraeche.id))
     .where(and(eq(kiAktionen.id, id), eq(kiGespraeche.userId, userId)))
     .limit(1)
-  return rows[0]?.aktion ?? null
+  const fund = rows[0]
+  return fund ? { ...fund, bereich: fund.bereich as Bereich } : null
 }
 
 export async function schlageVor(
@@ -175,7 +182,7 @@ export async function fuehreGleichAus(
 export async function bestaetige(id: string, u: Umgebung): Promise<KiAktionRow> {
   return einzeln(id, async (row) => {
     if (row.status !== 'offen') throw new WerkzeugFehler('Dieser Vorschlag ist nicht mehr offen.')
-    const werkzeug = findeWerkzeug(row.werkzeug)
+    const werkzeug = findeWerkzeug(row.werkzeug, u.bereich)
     const eingabe = werkzeug?.eingabe.safeParse(JSON.parse(row.eingabe))
     if (werkzeug?.art !== 'schreiben' || !eingabe?.success) {
       // Ein Update der App hat das Werkzeug verändert, während er offen war.

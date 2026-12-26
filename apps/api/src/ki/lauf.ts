@@ -17,6 +17,7 @@ import type {
 } from '@anthropic-ai/sdk/resources/beta/messages'
 import {
   KI_FRAGE_OHNE_TEXT,
+  type Bereich,
   type KiEintrag,
   type KiFrageInput,
   type KiZeile,
@@ -34,7 +35,7 @@ import {
   toApiAktion,
   verwirf,
 } from './aktionen.js'
-import { ANLEITUNG } from './anleitung.js'
+import { ANLEITUNGEN } from './anleitung.js'
 import {
   beschreibe,
   BILD_TOKENS,
@@ -46,9 +47,9 @@ import {
 } from './dateien.js'
 import { fuerAnbieter, holeGespraech, speichere, type Gespraech, type Nachricht } from './gespraech.js'
 import { kostenVon, MODELL, PREIS } from './kosten.js'
-import { umgebungFuer, type Person } from './umgebung.js'
+import { umgebungFuer, type Person, type Platz } from './umgebung.js'
 import {
-  BESCHREIBUNGEN,
+  beschreibungen,
   eingabeSchema,
   findeWerkzeug,
   WerkzeugFehler,
@@ -89,17 +90,25 @@ const RUECKGAENGIG = z.object({
     .describe('Nummer der Aktion, z.B. "V3".'),
 })
 
-const WERKZEUGE: readonly Beschreibung[] = [
-  ...BESCHREIBUNGEN,
-  {
-    name: 'rueckgaengig',
-    description:
-      'Zieht einen offenen Vorschlag zurück oder macht eine ausgeführte Aktion rückgängig. Wirkt sofort, ohne Bestätigung.',
-    input_schema: eingabeSchema(RUECKGAENGIG),
-  },
-]
+/** Was bei jeder Frage gleich ist: wer der Assistent im Bereich ist und was er dort kann. */
+function rolleIn(bereich: Bereich) {
+  const anleitung = ANLEITUNGEN[bereich]
+  const werkzeuge: Beschreibung[] = [
+    ...beschreibungen(bereich),
+    {
+      name: 'rueckgaengig',
+      description:
+        'Zieht einen offenen Vorschlag zurück oder macht eine ausgeführte Aktion rückgängig. Wirkt sofort, ohne Bestätigung.',
+      input_schema: eingabeSchema(RUECKGAENGIG),
+    },
+  ]
+  return { anleitung, werkzeuge, zeichen: anleitung.length + JSON.stringify(werkzeuge).length }
+}
 
-const FESTE_ZEICHEN = ANLEITUNG.length + JSON.stringify(WERKZEUGE).length
+const ROLLEN: Record<Bereich, ReturnType<typeof rolleIn>> = {
+  manager: rolleIn('manager'),
+  docbase: rolleIn('docbase'),
+}
 
 // -------------------------------------------------------------- Zuhören
 
@@ -139,8 +148,10 @@ export class Lauf {
 
 const laeufe = new Map<string, Lauf>()
 
-export function laufVon(userId: string): Lauf | undefined {
-  return laeufe.get(userId)
+const kennungVon = ({ userId, bereich }: Platz): string => `${bereich}:${userId}`
+
+export function laufVon(platz: Platz): Lauf | undefined {
+  return laeufe.get(kennungVon(platz))
 }
 
 export function brichAlleAb(): void {
@@ -153,19 +164,19 @@ export interface Auftrag {
   frage: Required<KiFrageInput>
 }
 
-/** Beginnt eine Antwort. Je Person läuft höchstens eine. */
+/** Beginnt eine Antwort. Je Person und Bereich läuft höchstens eine. */
 export function starteLauf(auftrag: Auftrag): Lauf | null {
-  const { userId } = auftrag.person
-  if (laeufe.has(userId)) return null
+  const kennung = kennungVon(auftrag.person)
+  if (laeufe.has(kennung)) return null
   const lauf = new Lauf()
-  laeufe.set(userId, lauf)
+  laeufe.set(kennung, lauf)
   lauf.ende = beantworte(lauf, auftrag)
     .catch((error: unknown) => {
       // Nur, was auch die Fehlerbehandlung nicht mehr auffing, etwa eine volle Platte.
       auftrag.app.log.error({ err: error }, 'KI-Lauf abgestürzt')
     })
     .finally(() => {
-      laeufe.delete(userId)
+      laeufe.delete(kennung)
       lauf.schliesse()
     })
   return lauf
@@ -180,7 +191,7 @@ async function beantworte(lauf: Lauf, { app, person, frage }: Auftrag): Promise<
     const klient = await ladeKlient()
     if (aus || !klient) throw new KiFehler(aus?.text ?? 'Kein Zugang zur KI.', 'aus', aus)
 
-    const gespraech = await holeGespraech(person.userId)
+    const gespraech = await holeGespraech(person)
     let dateien = await dateienVon(gespraech.id)
     const neueIds = new Set(dateien.filter((datei) => !datei.frageId).map((datei) => datei.id))
     const text = frage.frage || KI_FRAGE_OHNE_TEXT
@@ -237,6 +248,7 @@ async function beantworte(lauf: Lauf, { app, person, frage }: Auftrag): Promise<
 
     for (let runde = 0; ; runde++) {
       const antwort = await frageModell(klient, lauf, app, {
+        rolle: ROLLEN[person.bereich],
         nachrichten,
         dateien,
         letzteRunde: runde >= MAX_RUNDEN,
@@ -274,7 +286,7 @@ async function beantworte(lauf: Lauf, { app, person, frage }: Auftrag): Promise<
     const festgehalten = eintrag as KiEintrag | null
     if (festgehalten) {
       festgehalten.fehler = fehler.message
-      const gespraech = await holeGespraech(person.userId)
+      const gespraech = await holeGespraech(person)
       await speichere({
         ...gespraech,
         verlauf: gespraech.verlauf.map((alt) => (alt.id === festgehalten.id ? festgehalten : alt)),
@@ -343,8 +355,11 @@ async function stand(
 
   const letzte = gespraech.verlauf.at(-1)
   if (!letzte) {
-    zeilen.push(`Es fragt: ${person.name} (${person.userId})`)
-    zeilen.push(`Haushalt: ${JSON.stringify(await stammdaten(u.ruf))}`)
+    // Die Kennung der Person braucht es nur, um im Haushalt etwas zuzuteilen.
+    const wer = u.bereich === 'docbase' ? person.name : `${person.name} (${person.userId})`
+    const was = u.bereich === 'docbase' ? 'Sammlung' : 'Haushalt'
+    zeilen.push(`Es fragt: ${wer}`)
+    zeilen.push(`${was}: ${JSON.stringify(await stammdaten(u))}`)
   } else {
     // Was die Person seither auf den Karten getan hat. Aus dem Gespräch allein
     // wüsste die KI nicht, ob ein Vorschlag bestätigt ist.
@@ -371,6 +386,7 @@ function standVon(row: KiAktionRow): string {
 // ------------------------------------------------------- Der Anbieter
 
 interface Anfrage {
+  rolle: (typeof ROLLEN)[Bereich]
   nachrichten: readonly Nachricht[]
   dateien: readonly KiDateiRow[]
   letzteRunde: boolean
@@ -380,7 +396,7 @@ async function frageModell(
   klient: Anthropic,
   lauf: Lauf,
   app: FastifyInstance,
-  { nachrichten, dateien, letzteRunde }: Anfrage,
+  { rolle, nachrichten, dateien, letzteRunde }: Anfrage,
 ): Promise<BetaMessage> {
   const zeichen = JSON.stringify(nachrichten).length
   if (zeichen > MAX_ZEICHEN) throw zuLang()
@@ -395,15 +411,15 @@ async function frageModell(
     thinking: { type: 'adaptive', block_binding: { prefix_mismatch_behavior: 'drop_block' } },
     output_config: { effort: 'medium' },
     cache_control: { type: 'ephemeral' },
-    system: [{ type: 'text', text: ANLEITUNG, cache_control: { type: 'ephemeral' } }],
-    tools: WERKZEUGE.map((werkzeug) => ({ ...werkzeug, eager_input_streaming: true })),
+    system: [{ type: 'text', text: rolle.anleitung, cache_control: { type: 'ephemeral' } }],
+    tools: rolle.werkzeuge.map((werkzeug) => ({ ...werkzeug, eager_input_streaming: true })),
     ...(letzteRunde ? { tool_choice: { type: 'none' } } : {}),
     messages: await fuerAnbieter(nachrichten, dateien),
   } satisfies Parameters<Anthropic['beta']['messages']['stream']>[0]
 
   // Ein Token entspricht mindestens gut zwei Zeichen; die Zählung der PDF ist eine Schätzung.
   const tokens =
-    (zeichen + FESTE_ZEICHEN) / 2.2 +
+    (zeichen + rolle.zeichen) / 2.2 +
     dateien.reduce((summe, d) => summe + d.bilder * BILD_TOKENS + Math.max(0, d.tokens ?? 0) * 1.1, 0)
   const hoechstens = Math.ceil(tokens * PREIS.cacheSchreiben + MAX_AUSGABE * PREIS.ausgabe)
 
@@ -544,7 +560,7 @@ async function rufeWerkzeug(
     return zieheZurueck(lies(RUECKGAENGIG, aufruf.input).nr, lauf, u)
   }
 
-  const werkzeug = findeWerkzeug(aufruf.name)
+  const werkzeug = findeWerkzeug(aufruf.name, u.bereich)
   if (!werkzeug) throw new WerkzeugFehler('Dieses Werkzeug gibt es nicht.')
   const eingabe = lies(werkzeug.eingabe, aufruf.input) as never
 
