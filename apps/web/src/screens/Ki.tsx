@@ -22,6 +22,7 @@ import { KiEingabe } from '../components/KiEingabe'
 import { KiKarten } from '../components/KiKarte'
 import { KiSchluessel } from '../components/KiSchluessel'
 import { KiText } from '../components/KiText'
+import { KiVorlesen } from '../components/KiVorlesen'
 import { ZurSammlung } from '../components/ZurSammlung'
 import { useLocalSetting } from '../lib/einstellungen'
 import {
@@ -133,6 +134,7 @@ export function Ki({ user, bereich }: { user: PublicUser; bereich: Bereich }) {
               {eintrag.fehler ? (
                 <p className="text-sm text-red-600 dark:text-red-400">{eintrag.fehler}</p>
               ) : null}
+              {eintrag.antwort ? <KiVorlesen text={eintrag.antwort} /> : null}
             </Austausch>
           ))}
 

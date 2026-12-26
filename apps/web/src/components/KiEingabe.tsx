@@ -15,6 +15,7 @@ import { DATEI_ACCEPT } from '../lib/dateitypen'
 import { useKiDatei, useKiDateiWeg, useKiFrage, useKiStopp } from '../lib/ki'
 import { aendereSitzung, useKiSitzung } from '../lib/kiSitzung'
 import { diktiere, kannDiktieren, type Diktat } from '../lib/sprache'
+import { beendeVorlesen } from '../lib/vorlesen'
 import { AttachIcon, MicIcon, SendIcon, StopIcon } from './icons'
 
 const RUND =
@@ -298,6 +299,8 @@ function useDiktat() {
 
   function schalte() {
     if (laufend.current) return beende()
+    // Sonst schriebe das Mikrofon die vorgelesene Antwort mit.
+    beendeVorlesen()
     const vorher = entwurf.trim()
     setLaeuft(true)
     setMeldung('Hört zu … Zum Beenden nochmals auf das Mikrofon tippen.')
