@@ -294,7 +294,9 @@ kann auch nicht verloren gehen.
 Ohne diesen Schritt läuft alles ausser dem KI Assistenten.
 
 1. Auf [platform.claude.com](https://platform.claude.com) anmelden und unter *Billing*
-   Guthaben aufladen. Ein Claude-Abo zählt dafür nicht, abgerechnet wird nach Verbrauch
+   Guthaben aufladen; abgerechnet wird nach Verbrauch. Im Claude-Abo Max sind 100 Dollar im
+   Monat inbegriffen (Stand Dezember 2026), sobald man das Konto auf claude.ai unter
+   *Einstellungen → Abrechnung → API credits* verknüpft. Nicht Gebrauchtes verfällt
 2. Unter *API keys* einen Schlüssel erstellen und kopieren
 3. In der App als Verwalter oben rechts **KI Assistent → Einrichten**, den Schlüssel
    einfügen und speichern. Er wird dabei beim Anbieter geprüft
@@ -303,7 +305,9 @@ Am NAS ist nichts zu tun: Der Schlüssel steht verschlüsselt in der Datenbank u
 der `.env`. Verschlüsselt ist er mit dem `SESSION_SECRET` – wer das ändert, gibt danach
 auch den Schlüssel neu ein.
 
-**Monatslimit:** Für den ganzen Haushalt gelten höchstens 100 Dollar im Monat. Ein anderer
+**Monatslimit:** Für den ganzen Haushalt gelten höchstens 100 Dollar im Monat. Gezählt wird
+nur, was der Manager verbraucht; andere Schlüssel desselben Kontos gehen vom selben Guthaben
+ab, ohne dass er es sieht. Ein anderer
 Betrag steht als `KI_LIMIT_MONAT` in der `.env`; in einer älteren `docker-compose.yml`
 fehlt die Zeile dazu, sie steht in [infra/docker-compose.yml](../infra/docker-compose.yml).
 
