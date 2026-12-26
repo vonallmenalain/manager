@@ -1,10 +1,10 @@
 import type { PublicUser } from '@manager/shared'
 import { useEffect, useRef, useState } from 'react'
-import { Outlet } from 'react-router-dom'
+import { NavLink, Outlet } from 'react-router-dom'
 
 import { CategorySheet } from '../components/CategorySheet'
 import { ConnectionBanner } from '../components/ConnectionBanner'
-import { FolderIcon, LogoutIcon } from '../components/icons'
+import { FolderIcon, KiIcon, LogoutIcon } from '../components/icons'
 import { useLogout } from '../lib/session'
 
 /**
@@ -14,6 +14,7 @@ import { useLogout } from '../lib/session'
  * Ansicht eines Dokuments darin. Eine Leiste mit einem einzigen Eintrag wäre
  * eine Antwort auf eine Frage, die sich hier nicht stellt – und sie nähme dem
  * Handy die untersten sechzig Bildpunkte weg, auf denen sonst Treffer stehen.
+ * Der KI Assistent steht deshalb oben, wo er auch im Manager steht.
  */
 export function Shell({ user }: { user: PublicUser }) {
   return (
@@ -21,13 +22,27 @@ export function Shell({ user }: { user: PublicUser }) {
       {/* z-20 wie im Manager: Das Menü darin muss über allem liegen, was sich
           im Inhalt mit z-10 hebt. */}
       <header className="pt-safe sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-950/90">
-        <div className="mx-auto flex w-full max-w-2xl items-center justify-between gap-3 px-4 py-3">
+        <div className="mx-auto flex w-full max-w-2xl items-center gap-3 px-4 py-3">
           <div className="flex items-center gap-2">
             <span className="grid size-8 place-items-center rounded-lg bg-teal-700 text-sm font-bold text-white">
               D
             </span>
             <span className="font-semibold">DocBase</span>
           </div>
+          {/* Oben und von überall her erreichbar, wie im Manager. */}
+          <NavLink
+            to="/ki"
+            className={({ isActive }) =>
+              `ml-auto flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition ${
+                isActive
+                  ? 'border-teal-700 bg-teal-700 text-white'
+                  : 'border-slate-300 text-teal-800 dark:border-slate-700 dark:text-teal-200'
+              }`
+            }
+          >
+            <KiIcon className="!size-5" />
+            KI Assistent
+          </NavLink>
           <Menu user={user} />
         </div>
         <ConnectionBanner />

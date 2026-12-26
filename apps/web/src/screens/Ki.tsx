@@ -1,6 +1,7 @@
 import {
   KI_AUFTRAG_PARAMETER,
   KI_FRAGE_OHNE_TEXT,
+  type Bereich,
   type KiAus,
   type KiEintrag,
   type KiStand,
@@ -21,6 +22,7 @@ import { KiEingabe } from '../components/KiEingabe'
 import { KiKarten } from '../components/KiKarte'
 import { KiSchluessel } from '../components/KiSchluessel'
 import { KiText } from '../components/KiText'
+import { ZurSammlung } from '../components/ZurSammlung'
 import { useLocalSetting } from '../lib/einstellungen'
 import {
   kartenVon,
@@ -39,25 +41,34 @@ import { aendereSitzung, useKiSitzung } from '../lib/kiSitzung'
  *
  * Was er tut, steht als Karte unter seiner Antwort. Ob er dafür zuerst eine
  * Bestätigung braucht, bestimmt der Schalter „Direkt ausführen".
+ *
+ * Es gibt ihn zweimal, im Haushalt und in der DocBase: dieselbe Seite, aber ein
+ * eigenes Gespräch, und jeder kennt nur, was in seiner App liegt. Das setzt der
+ * Server durch – die Seite sagt ihm mit jeder Anfrage, in welcher sie steht.
  */
-export function Ki({ user }: { user: PublicUser }) {
-  const query = useKiStand()
+export function Ki({ user, bereich }: { user: PublicUser; bereich: Bereich }) {
+  const query = useKiStand(bereich)
   const stand = query.data
   const { lauf, fehler, auftrag } = useKiSitzung()
-  const [direkt, setDirekt] = useLocalSetting('ki.direkt', ['ein', 'aus'], 'aus')
+  // Beide Apps liegen auf derselben Adresse und teilen sich den Speicher des Browsers.
+  const [direkt, setDirekt] = useLocalSetting(
+    bereich === 'docbase' ? 'docbase.ki.direkt' : 'ki.direkt',
+    ['ein', 'aus'],
+    'aus',
+  )
   const [schluessel, setSchluessel] = useState(false)
   const [unten, setUnten] = useState(0)
 
   // Läuft schon eine Antwort, von der diese Seite nichts weiss? Nach dem
   // Neuladen etwa oder vom anderen Gerät aus gestellt.
-  const { mutate: hoereZu, isPending: hoertZu } = useKiZuhoeren()
+  const { mutate: hoereZu, isPending: hoertZu } = useKiZuhoeren(bereich)
   const dazuschalten = stand?.laeuft === true && !lauf && !hoertZu
   useEffect(() => {
     if (dazuschalten) hoereZu()
   }, [dazuschalten, hoereZu])
 
-  useAuftragHolen()
-  const { mutate: frageStellen } = useKiFrage()
+  useAuftragHolen(bereich)
+  const { mutate: frageStellen } = useKiFrage(bereich)
   // Während eine andere Antwort entsteht, nähme der Server ihn nicht an.
   const dran = stand && !stand.laeuft && !lauf && !hoertZu ? auftrag : null
   useEffect(() => {
@@ -83,13 +94,18 @@ export function Ki({ user }: { user: PublicUser }) {
   }, [frage, folge])
 
   const setHoehe = useCallback((hoehe: number) => setUnten(hoehe), [])
+  // Unter dem Inhalt lässt die Hülle schon Platz – ohne Navigationsleiste genügt davon weniger.
+  const platz = unten - (bereich === 'docbase' ? 80 : 24)
 
   return (
-    <div className="space-y-4" style={{ paddingBottom: stand && !stand.aus ? unten - 24 : 0 }}>
+    <div className="space-y-4" style={{ paddingBottom: stand && !stand.aus ? platz : 0 }}>
+      {bereich === 'docbase' ? <ZurSammlung /> : null}
       <div>
         <div className="flex items-center justify-between gap-2">
           <h1 className="text-2xl font-bold">KI Assistent</h1>
-          {stand && !leer ? <NeuesGespraech stand={stand} gesperrt={lauf !== null} /> : null}
+          {stand && !leer ? (
+            <NeuesGespraech bereich={bereich} stand={stand} gesperrt={lauf !== null} />
+          ) : null}
         </div>
         {stand && !stand.aus ? (
           <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -150,12 +166,14 @@ export function Ki({ user }: { user: PublicUser }) {
 
           {stand.aus ? (
             <Abgeschaltet
+              bereich={bereich}
               aus={stand.aus}
               istVerwalter={user.isAdmin}
               onSchluessel={() => setSchluessel(true)}
             />
           ) : (
             <KiEingabe
+              bereich={bereich}
               dateien={lauf ? [] : stand.dateien}
               direkt={direkt === 'ein'}
               onDirekt={(ein) => setDirekt(ein ? 'ein' : 'aus')}
@@ -167,6 +185,7 @@ export function Ki({ user }: { user: PublicUser }) {
 
       {schluessel ? (
         <KiSchluessel
+          bereich={bereich}
           hinterlegt={stand?.aus?.grund !== 'schluessel'}
           onClose={() => setSchluessel(false)}
         />
@@ -175,11 +194,14 @@ export function Ki({ user }: { user: PublicUser }) {
   )
 }
 
-/** Das Android-Widget öffnet die Seite mit `?auftrag=…`. In der Adresse steht nur die Kennung. */
-function useAuftragHolen(): void {
+/**
+ * Das Android-Widget öffnet die Seite mit `?auftrag=…`. In der Adresse steht nur
+ * die Kennung. Es gehört zum Manager: Sein Auftrag darf nicht in der DocBase landen.
+ */
+function useAuftragHolen(bereich: Bereich): void {
   const [suche, setSuche] = useSearchParams()
   const { mutateAsync } = useKiAuftrag()
-  const id = suche.get(KI_AUFTRAG_PARAMETER)
+  const id = bereich === 'manager' ? suche.get(KI_AUFTRAG_PARAMETER) : null
   const geholt = useRef<{ id: string; fertig: Promise<unknown> } | null>(null)
   useEffect(() => {
     if (!id) return
@@ -284,15 +306,17 @@ function Hinweis({
 }
 
 function Abgeschaltet({
+  bereich,
   aus,
   istVerwalter,
   onSchluessel,
 }: {
+  bereich: Bereich
   aus: KiAus
   istVerwalter: boolean
   onSchluessel: () => void
 }) {
-  const pruefen = useKiPruefen()
+  const pruefen = useKiPruefen(bereich)
   const ohneSchluessel = aus.grund === 'schluessel'
   return (
     <Hinweis
@@ -325,8 +349,16 @@ function Abgeschaltet({
 }
 
 /** Fragt nur nach, wenn dabei etwas verloren ginge. */
-function NeuesGespraech({ stand, gesperrt }: { stand: KiStand; gesperrt: boolean }) {
-  const neu = useKiNeu()
+function NeuesGespraech({
+  bereich,
+  stand,
+  gesperrt,
+}: {
+  bereich: Bereich
+  stand: KiStand
+  gesperrt: boolean
+}) {
+  const neu = useKiNeu(bereich)
   const [nachfrage, setNachfrage] = useState(false)
   const offen = stand.aktionen.filter((aktion) => aktion.status === 'offen').length
 

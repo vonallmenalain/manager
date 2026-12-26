@@ -1,3 +1,4 @@
+import type { Bereich } from '@manager/shared'
 import { type FormEvent, useState } from 'react'
 
 import { ApiRequestError } from '../lib/api'
@@ -13,13 +14,15 @@ import { Modal, ModalCloseButton } from './Modal'
  * weder das NAS noch einen Neustart, und er steht in keiner Datei.
  */
 export function KiSchluessel({
+  bereich,
   hinterlegt,
   onClose,
 }: {
+  bereich: Bereich
   hinterlegt: boolean
   onClose: () => void
 }) {
-  const speichern = useKiSchluessel()
+  const speichern = useKiSchluessel(bereich)
   const [schluessel, setSchluessel] = useState('')
   const [entfernen, setEntfernen] = useState(false)
   const fehler = speichern.error instanceof ApiRequestError ? speichern.error : null

@@ -68,7 +68,7 @@ import { geteilterDateiname, hatText, noteFromShare } from '../lib/shareNote'
  *  - eine Notiz, neu oder schon vorhanden. Dorthin passt alles: Text und
  *    Verweise als Text, Dateien entweder ganz (sie stehen in der Notiz und
  *    öffnen sich per Tipp) oder als ihr erkannter Text;
- *  - im Manager der KI Assistent. Die Dateien hängen dort am Eingabefeld, und
+ *  - der KI Assistent dieser App. Die Dateien hängen dort am Eingabefeld, und
  *    man sagt, was damit geschehen soll.
  *
  * Ein nicht mögliches Ziel verschwindet nicht, sondern wird blass und trägt
@@ -136,7 +136,7 @@ export function Share({ app }: { app: ShareApp }) {
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const save = useSaveNote()
-  const kiDatei = useKiDatei()
+  const kiDatei = useKiDatei(sicht.bereich)
   // Schon hochgeladen, bevor etwas schiefging: Ein zweiter Versuch schickt sie nicht nochmals.
   const beiDerKi = useRef(new Set<File>())
 
@@ -476,22 +476,20 @@ export function Share({ app }: { app: ShareApp }) {
           akzent={sicht.akzent}
         />
 
-        {app === 'manager' ? (
-          <Ziel
-            titel="KI Assistent"
-            beschreibung={
-              dateien > KI_DATEIEN_JE_FRAGE
-                ? `Höchstens ${KI_DATEIEN_JE_FRAGE} Dateien auf einmal.`
-                : fehlendeDatei
-                  ? 'Zuerst die Datei oben auswählen.'
-                  : 'Sagen, was damit geschehen soll.'
-            }
-            moeglich={dateien <= KI_DATEIEN_JE_FRAGE && (dateien > 0 || (text && !fehlendeDatei))}
-            onClick={() => void zurKi(content)}
-            icon={<KiIcon className="size-6" />}
-            akzent={sicht.akzent}
-          />
-        ) : null}
+        <Ziel
+          titel="KI Assistent"
+          beschreibung={
+            dateien > KI_DATEIEN_JE_FRAGE
+              ? `Höchstens ${KI_DATEIEN_JE_FRAGE} Dateien auf einmal.`
+              : fehlendeDatei
+                ? 'Zuerst die Datei oben auswählen.'
+                : 'Sagen, was damit geschehen soll.'
+          }
+          moeglich={dateien <= KI_DATEIEN_JE_FRAGE && (dateien > 0 || (text && !fehlendeDatei))}
+          onClick={() => void zurKi(content)}
+          icon={<KiIcon className="size-6" />}
+          akzent={sicht.akzent}
+        />
       </div>
 
       {(dateien === 0 && !fehlendeDatei) || leereDateien(content.protokoll).length > 0 ? (

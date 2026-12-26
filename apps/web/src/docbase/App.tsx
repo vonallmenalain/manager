@@ -8,6 +8,7 @@ import { DOCBASE_BASENAME } from '../lib/appScopes'
 import { useSession } from '../lib/session'
 import { SHARE_LANDING_ROUTE, SHARE_TARGET_ROUTE } from '../lib/shareConstants'
 import { BackendUnreachable } from '../screens/BackendUnreachable'
+import { Ki } from '../screens/Ki'
 import { Login } from '../screens/Login'
 import { Share } from '../screens/Share'
 import { ShareMissed } from '../screens/ShareMissed'
@@ -50,10 +51,18 @@ export function App() {
       <Routes>
         <Route element={<Shell user={user} />}>
           <Route index element={<Library />} />
-          {/* Vor `:id`, damit niemand „teilen" für die Kennung eines
+          {/* Vor `:id`, damit niemand „teilen" oder „ki" für die Kennung eines
               Dokuments hält – das Teilen-Menü von Android führt hierher. */}
           <Route path={SHARE_LANDING_ROUTE} element={<Share app="docbase" />} />
           <Route path={SHARE_TARGET_ROUTE} element={<ShareMissed app="docbase" />} />
+          <Route
+            path="ki"
+            element={
+              <div className="akzent-docbase">
+                <Ki user={user} bereich="docbase" />
+              </div>
+            }
+          />
           <Route path=":id" element={<Detail />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>

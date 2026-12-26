@@ -26,8 +26,10 @@ import {
   type Werkzeug,
 } from './typen.js'
 
-export async function ladeKategorien(ruf: Ruf): Promise<Category[]> {
-  return (await ruf<{ categories: Category[] }>('GET', '/api/categories')).categories
+const kategorienPfad = (u: Umgebung): string => `/api/categories?bereich=${u.bereich}`
+
+export async function ladeKategorien(u: Umgebung): Promise<Category[]> {
+  return (await u.ruf<{ categories: Category[] }>('GET', kategorienPfad(u))).categories
 }
 
 export async function ladePersonen(ruf: Ruf): Promise<PublicUser[]> {
@@ -35,18 +37,19 @@ export async function ladePersonen(ruf: Ruf): Promise<PublicUser[]> {
 }
 
 /** Der Vorname genügt zum Zuordnen. Mail und Rechte gehen die KI nichts an. */
-export async function stammdaten(ruf: Ruf): Promise<Record<string, unknown>> {
-  const [kategorien, personen, { sections }] = await Promise.all([
-    ladeKategorien(ruf),
-    ladePersonen(ruf),
-    ruf<{ sections: ShoppingSection[] }>('GET', '/api/shopping/sections'),
+export async function stammdaten(u: Umgebung): Promise<Record<string, unknown>> {
+  const alle = await ladeKategorien(u)
+  const kategorien = alle.map(({ id }) => ({ id, name: categoryLabel(alle, id) }))
+  // In der Sammlung ist niemand zuständig und nichts einzukaufen.
+  if (u.bereich === 'docbase') return { kategorien }
+
+  const [personen, { sections }] = await Promise.all([
+    ladePersonen(u.ruf),
+    u.ruf<{ sections: ShoppingSection[] }>('GET', '/api/shopping/sections'),
   ])
   return {
     personen: personen.map((person) => ({ id: person.id, name: person.name })),
-    kategorien: kategorien.map((kategorie) => ({
-      id: kategorie.id,
-      name: categoryLabel(kategorien, kategorie.id),
-    })),
+    kategorien,
     abteilungen_der_einkaufsliste: sections.map(({ id, name }) => ({ id, name })),
   }
 }
@@ -91,7 +94,7 @@ export async function findeKategorie(
     return findeKategorie(aktion.kennung, u)
   }
 
-  const kategorien = await ladeKategorien(u.ruf)
+  const kategorien = await ladeKategorien(u)
   if (!kategorien.some((kategorie) => kategorie.id === wert)) {
     throw new WerkzeugFehler('Diese Kategorie gibt es nicht.')
   }
@@ -111,7 +114,7 @@ export const STAMMDATEN_WERKZEUGE: Werkzeug[] = [
     beschreibung:
       'Personen im Haushalt, alle Kategorien und die Abteilungen der Einkaufsliste mit ihrer id. Steht schon bei der ersten Frage; nur nötig, wenn sich seither etwas geändert hat.',
     eingabe: z.object({}),
-    lies: (_eingabe, u) => stammdaten(u.ruf),
+    lies: (_eingabe, u) => stammdaten(u),
   }),
 
   schreibend({
@@ -128,7 +131,7 @@ export const STAMMDATEN_WERKZEUGE: Werkzeug[] = [
     }),
     async bereite({ id, name, hauptkategorie_id }, u) {
       if (id) {
-        const vorher = (await ladeKategorien(u.ruf)).find((kategorie) => kategorie.id === id)
+        const vorher = (await ladeKategorien(u)).find((kategorie) => kategorie.id === id)
         if (!vorher) throw new WerkzeugFehler('Diese Kategorie gibt es nicht.')
         return {
           titel: 'Kategorie umbenennen',
@@ -143,7 +146,7 @@ export const STAMMDATEN_WERKZEUGE: Werkzeug[] = [
                   { methode: 'PATCH', pfad: `/api/categories/${id}`, koerper: { name: vorher.name } },
                 ],
                 unveraendert: {
-                  pfad: '/api/categories',
+                  pfad: kategorienPfad(u),
                   feld: 'categories',
                   wo: { id },
                   felder: ['name'],
@@ -161,6 +164,7 @@ export const STAMMDATEN_WERKZEUGE: Werkzeug[] = [
         async tue() {
           const { category } = await u.ruf<{ category: Category }>('POST', '/api/categories', {
             name,
+            bereich: u.bereich,
             parentId: haupt?.id ?? null,
           })
           // Ohne „Rückgängig": Löschen darf nur der Verwalter, und bis dahin

@@ -1,3 +1,6 @@
+import type { Bereich } from '@manager/shared'
+
+import { DOCBASE_WERKZEUGE } from './docbase.js'
 import { DOKUMENT_WERKZEUGE } from './dokumente.js'
 import { EINKAUF_WERKZEUGE } from './einkauf.js'
 import { FINANZ_WERKZEUGE } from './finanzen.js'
@@ -10,23 +13,35 @@ import { z, type Werkzeug } from './typen.js'
 
 export * from './typen.js'
 
-// Die Reihenfolge bleibt immer gleich: Der Anbieter hält die Liste im
-// Zwischenspeicher, und schon ein vertauschter Eintrag machte ihn wertlos.
-export const WERKZEUGE: readonly Werkzeug[] = [
-  ...EINKAUF_WERKZEUGE,
-  ...NOTIZ_WERKZEUGE,
-  ...DOKUMENT_WERKZEUGE,
-  ...STAMMDATEN_WERKZEUGE,
-  ...FINANZ_WERKZEUGE,
-  ...HAUS_WERKZEUGE,
-  ...HYPOTHEK_WERKZEUGE,
-  ...PUTZHILFE_WERKZEUGE,
-]
+/**
+ * Was der Assistent im jeweiligen Bereich kann. Was hier nicht steht, gibt es
+ * dort für ihn nicht: In der DocBase ist das alles, was zum Haushalt gehört.
+ *
+ * Die Reihenfolge bleibt immer gleich: Der Anbieter hält die Liste im
+ * Zwischenspeicher, und schon ein vertauschter Eintrag machte ihn wertlos.
+ */
+export const WERKZEUGE: Record<Bereich, readonly Werkzeug[]> = {
+  manager: [
+    ...EINKAUF_WERKZEUGE,
+    ...NOTIZ_WERKZEUGE,
+    ...DOKUMENT_WERKZEUGE,
+    ...STAMMDATEN_WERKZEUGE,
+    ...FINANZ_WERKZEUGE,
+    ...HAUS_WERKZEUGE,
+    ...HYPOTHEK_WERKZEUGE,
+    ...PUTZHILFE_WERKZEUGE,
+  ],
+  docbase: DOCBASE_WERKZEUGE,
+}
 
-const NACH_NAME = new Map(WERKZEUGE.map((werkzeug) => [werkzeug.name, werkzeug]))
+export function findeWerkzeug(name: string, bereich: Bereich): Werkzeug | undefined {
+  return WERKZEUGE[bereich].find((werkzeug) => werkzeug.name === name)
+}
 
-export function findeWerkzeug(name: string): Werkzeug | undefined {
-  return NACH_NAME.get(name)
+/** Lässt sich nicht zurücknehmen. Gilt in beiden Bereichen gleich. */
+export function istHeikel(name: string): boolean {
+  const werkzeug = findeWerkzeug(name, 'manager')
+  return werkzeug?.art === 'schreiben' && werkzeug.heikel
 }
 
 export interface Beschreibung {
@@ -49,11 +64,13 @@ export function eingabeSchema(schema: z.ZodType): Beschreibung['input_schema'] {
   return aufgeraeumt(z.toJSONSchema(schema, { io: 'input' })) as Beschreibung['input_schema']
 }
 
-export const BESCHREIBUNGEN: readonly Beschreibung[] = WERKZEUGE.map((werkzeug) => ({
-  name: werkzeug.name,
-  description:
-    werkzeug.art === 'schreiben' && werkzeug.heikel
-      ? `${werkzeug.beschreibung} Braucht immer eine Bestätigung.`
-      : werkzeug.beschreibung,
-  input_schema: eingabeSchema(werkzeug.eingabe),
-}))
+export function beschreibungen(bereich: Bereich): Beschreibung[] {
+  return WERKZEUGE[bereich].map((werkzeug) => ({
+    name: werkzeug.name,
+    description:
+      werkzeug.art === 'schreiben' && werkzeug.heikel
+        ? `${werkzeug.beschreibung} Braucht immer eine Bestätigung.`
+        : werkzeug.beschreibung,
+    input_schema: eingabeSchema(werkzeug.eingabe),
+  }))
+}

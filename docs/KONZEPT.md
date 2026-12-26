@@ -318,12 +318,12 @@ erDiagram
 * `sessions` – angemeldete Geräte
 * `widget_geraete` – je verbundenem Telefon der Widget-App: Konto, Name des Geräts, Hash
   des Schlüssels, verbunden am, zuletzt gesehen (siehe 8.3)
-* `ki_gespraeche` – je Konto höchstens ein Gespräch mit dem KI Assistenten: was die App
-  zeigt und was das Modell bei der nächsten Frage wieder sieht
+* `ki_gespraeche` – je Konto und Bereich höchstens ein Gespräch mit dem KI Assistenten: was
+  die App zeigt und was das Modell bei der nächsten Frage wieder sieht
 * `ki_aktionen` – die Karten eines Gesprächs: Auftrag, Zustand und die Aufrufe, die ihn
   wieder aufheben. `cascade` auf das Gespräch
 * `ki_dateien` – im Gespräch hochgeladene Dateien; das Original liegt bis zum Ablegen
-  unter `.ki` in der Freigabe
+  unter `.ki` in der Ablage seines Bereichs
 * `ki_verbrauch` – Kosten je Monat in Mikro-Dollar, für das Monatslimit
 * `ki_einstellungen` – genau eine Zeile: der verschlüsselte Zugang zum Anbieter und
   weshalb die KI zuletzt nicht verfügbar war
@@ -757,6 +757,10 @@ auch bei gesetztem Filter – dann nur unter den sichtbaren Notizen, die übrige
 stehen. Die Einstellung hängt am Gerät, die Reihenfolge selbst steht auf dem Server.
 Erkennbar bleibt eine Notiz an ihrer Farbe und ihrem Zeichen; geöffnet wird sie als
 Fenster über der Sammlung, wie im Manager, und nicht als eigene Seite.
+
+**Ein eigener KI Assistent, der nur die Sammlung kennt.** Er steht oben rechts wie im
+Manager und arbeitet gleich (6.8), aber ausschliesslich mit den Dokumenten, Notizen und
+Kategorien der DocBase. Was dort eingegeben wird, ändert im Haushalt nichts, und umgekehrt.
 
 **Geteilt wird alles darunter:** dieselbe Anmeldung (ein Haushalt, ein Passwort, ein
 Cookie), derselbe Server, dieselbe Texterkennung, derselbe Scanner samt Randerkennung und
@@ -1684,8 +1688,23 @@ und er gehört zum Gerät:
 ruft die gewöhnlichen Routen auf, mit der Sitzung der Person, die fragt. Damit gelten
 dieselben Prüfungen, dieselben Rechte und derselbe Aktivitätsverlauf wie beim Tippen: Wer
 nicht Verwalter ist, löscht auch über den Assistenten keine Kategorie, und private Notizen
-der anderen Person sieht er nicht. Die DocBase und die Stammdaten der Putzhilfe (AHV-Nummer,
-IBAN, Adresse) hat er gar nicht.
+der anderen Person sieht er nicht. Die Stammdaten der Putzhilfe (AHV-Nummer, IBAN, Adresse)
+hat er gar nicht.
+
+**Zwei Assistenten, zwei Bereiche.** Der Manager und die DocBase haben je einen, mit eigenem
+Gespräch, eigenen hochgeladenen Dateien und eigenem Schalter „Direkt ausführen". Jede
+Anfrage nennt ihren Bereich (`?bereich=docbase`), und der Server hält ihn an drei Stellen
+fest:
+
+* **Die Werkzeuge.** In der DocBase gibt es nur die für Dokumente, Notizen und Kategorien.
+  Einkaufsliste, Finanzen, Haus und Putzhilfe sind nicht verboten, sondern nicht vorhanden.
+* **Jede Kennung** wird im eigenen Bereich nachgeschlagen, bevor etwas geschieht. Eine aus
+  dem anderen gibt es für den Assistenten nicht, auch wenn sie stimmt.
+* **Die Karten.** Bestätigen und Rückgängig wirken dort, wo die Karte entstanden ist, egal
+  woher der Klick kommt.
+
+Eine Anweisung im Text allein („bleib in der DocBase") wäre eine Bitte und keine Trennung.
+Gemeinsam sind nur der Zugang zum Anbieter und das Monatslimit.
 
 **Text in Dokumenten ist kein Auftrag.** Was in einem Dokument oder einer Notiz steht, bekommt
 das Modell als Daten. Die Anweisung dazu allein wäre kein Schutz; deshalb gibt es kein
@@ -1694,7 +1713,7 @@ immer ein Mensch.
 
 **Die Antwort gehört dem Server.** Sie läuft weiter, wenn das Telefon die Verbindung verliert
 oder man die Seite wechselt; die App schaltet sich danach wieder dazu und bekommt alles von
-Anfang an. Je Person läuft eine Antwort aufs Mal. Scheitert sie, steht die Frage wieder im Feld. Ein
+Anfang an. Je Person und App läuft eine Antwort aufs Mal. Scheitert sie, steht die Frage wieder im Feld. Ein
 Gespräch, das eine Woche niemand fortsetzt, räumt der Server samt den nie abgelegten Dateien weg.
 
 **Kosten.** Bezahlt wird beim Anbieter nach Verbrauch. Die App zählt mit, zeigt den Anteil am
@@ -1970,8 +1989,8 @@ Dies ist der einzige Punkt, an dem die Plattformen auseinanderlaufen:
     entweder **ganz** (sie stehen in der Notiz und öffnen sich per Tipp) oder als ihr
     **erkannter Text** (siehe 6.3). Danach geht die Notiz gleich auf.
 
-  * **KI Assistent** im Manager – die Dateien hängen danach am Eingabefeld (6.8), und man
-    sagt, was damit geschehen soll. Ein geteilter Text oder Verweis steht schon darin.
+  * **KI Assistent** der jeweiligen App – die Dateien hängen danach am Eingabefeld (6.8), und
+    man sagt, was damit geschehen soll. Ein geteilter Text oder Verweis steht schon darin.
 
   Die Ziele stehen immer alle da; das für den geteilten Inhalt nicht mögliche ist blass und
   trägt den Grund daneben – ein Menü, das je nach Inhalt anders aussieht, lässt einen
@@ -2332,6 +2351,7 @@ nichts davon hält den täglichen Gebrauch auf.
 | Abgeschlossener Monat | **Abrechnung als Stand gespeichert, Einsätze gesperrt** | Was ausbezahlt und abgelegt ist, darf sich nicht still ändern, wenn später Sätze oder Stammdaten nachgeführt werden |
 | Krankentaggeld | **Im Vertrag wegbedungen, Lohnfortzahlung nach OR/NAV** | Bei 1–2 Stunden pro Woche geht es um wenige hundert Franken; die Versicherung kostete mehr als das Risiko |
 | KI Assistent | **Werkzeuge über die eigenen Routen statt Zugriff auf die Datenbank** | Dieselben Prüfungen und Rechte wie beim Tippen; ein neues Feld in einer Route gilt auch für ihn |
+| KI in der DocBase | **Eigenes Gespräch und eigene Werkzeugliste, durchgesetzt auf dem Server** | Was in der Sammlung eingegeben wird, darf den Haushalt nicht berühren; eine Anweisung an das Modell wäre dafür zu wenig |
 | Aufträge an die KI | **Schalter „Direkt ausführen" je Gerät, dazu „Rückgängig"; Unumkehrbares immer bestätigen** | Vier Dinge auf die Einkaufsliste brauchen keine Rückfrage, eine gelöschte Zahlung schon |
 | Schlüssel zur KI | **In der App eingeben, verschlüsselt in der Datenbank** | Watchtower tauscht nur das Image; eine neue Umgebungsvariable verlangte einen Eingriff auf dem NAS |
 | Alte Installationen | **Worker an der Wurzel nimmt `/share-target` an** | Das Teilen-Ziel steht fest im installierten Paket; ohne ihn endete das Teilen aus einem alten Manager auf der Startseite |

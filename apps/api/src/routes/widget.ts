@@ -414,7 +414,7 @@ const widgetRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post('/api/widget/ki/dateien', { preHandler: requireWidget }, async (request, reply) => {
     const user = request.widgetUser
     if (!user) return reply.status(401).send(unauthorized())
-    return empfangeDatei(request, reply, user.id)
+    return empfangeDatei(request, reply, { userId: user.id, bereich: 'manager' })
   })
 }
 

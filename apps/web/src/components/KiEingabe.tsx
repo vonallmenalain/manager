@@ -1,4 +1,4 @@
-import { KI_DATEIEN_JE_FRAGE, KI_FRAGE_MAX, type KiDatei } from '@manager/shared'
+import { KI_DATEIEN_JE_FRAGE, KI_FRAGE_MAX, type Bereich, type KiDatei } from '@manager/shared'
 import {
   type ClipboardEvent,
   type FormEvent,
@@ -26,11 +26,13 @@ const LEISE = 'text-slate-500 hover:bg-black/5 dark:text-slate-400 dark:hover:bg
  * „Direkt ausführen".
  */
 export function KiEingabe({
+  bereich,
   dateien,
   direkt,
   onDirekt,
   onHoehe,
 }: {
+  bereich: Bereich
   /** Schon hochgeladen, geht mit der nächsten Frage mit. */
   dateien: KiDatei[]
   direkt: boolean
@@ -39,11 +41,11 @@ export function KiEingabe({
   onHoehe: (hoehe: number) => void
 }) {
   const { entwurf, lauf } = useKiSitzung()
-  const frage = useKiFrage()
-  const stopp = useKiStopp()
-  const anhang = useAnhang(dateien.length, lauf !== null)
+  const frage = useKiFrage(bereich)
+  const stopp = useKiStopp(bereich)
+  const anhang = useAnhang(bereich, dateien.length, lauf !== null)
   const diktat = useDiktat()
-  const dateiWeg = useKiDateiWeg()
+  const dateiWeg = useKiDateiWeg(bereich)
 
   const feld = useRef<HTMLTextAreaElement>(null)
   const auswahl = useRef<HTMLInputElement>(null)
@@ -91,7 +93,10 @@ export function KiEingabe({
   return (
     <div
       ref={kasten}
-      className="pb-safe fixed inset-x-0 bottom-14 z-10 bg-gradient-to-t from-slate-50 via-slate-50 to-transparent px-3 pt-4 dark:from-slate-950 dark:via-slate-950"
+      // Im Manager über der Navigationsleiste. Die DocBase hat keine.
+      className={`pb-safe fixed inset-x-0 z-10 bg-gradient-to-t from-slate-50 via-slate-50 to-transparent px-3 pt-4 dark:from-slate-950 dark:via-slate-950 ${
+        bereich === 'docbase' ? 'bottom-0' : 'bottom-14'
+      }`}
     >
       <form
         onSubmit={sende}
@@ -228,8 +233,8 @@ export function KiEingabe({
 }
 
 /** Dateien annehmen – gewählt, eingefügt oder auf die Seite gezogen. */
-function useAnhang(wartend: number, gesperrt: boolean) {
-  const { mutateAsync } = useKiDatei()
+function useAnhang(bereich: Bereich, wartend: number, gesperrt: boolean) {
+  const { mutateAsync } = useKiDatei(bereich)
   const [laedt, setLaedt] = useState<{ nr: number; name: string }[]>([])
   const [meldung, setMeldung] = useState('')
   const naechste = useRef(0)

@@ -12,7 +12,7 @@
  */
 import { createHash } from 'node:crypto'
 
-import type { KiAktionZeile } from '@manager/shared'
+import type { Bereich, KiAktionZeile } from '@manager/shared'
 // Zod 4 steckt in Zod 3.25 mit drin. Hier wird es gebraucht, weil es aus einem
 // Schema auch die Beschreibung für die KI macht; die Routen prüfen mit Zod 3.
 import { z } from 'zod/v4'
@@ -38,6 +38,12 @@ export type Ruf = <T = unknown>(methode: Methode, pfad: string, koerper?: unknow
 
 export interface Umgebung {
   userId: string
+  /**
+   * Der Bereich, in dem das Gespräch geführt wird. Kein Werkzeug sieht oder
+   * ändert etwas ausserhalb: Wer eine Kennung aus dem anderen nennt, bekommt
+   * dieselbe Antwort wie bei einer, die es nicht gibt.
+   */
+  bereich: Bereich
   gespraechId: string
   /** Der heutige Tag in der Schweiz, JJJJ-MM-TT. */
   heute: string

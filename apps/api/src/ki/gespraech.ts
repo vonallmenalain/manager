@@ -1,15 +1,16 @@
 /**
- * Das laufende Gespräch einer Person – eines, bis sie ein neues beginnt.
+ * Das laufende Gespräch einer Person – je Bereich eines, bis sie ein neues beginnt.
  */
 import { randomUUID } from 'node:crypto'
 
 import type { BetaContentBlockParam, BetaMessageParam } from '@anthropic-ai/sdk/resources/beta/messages'
 import type { KiEintrag } from '@manager/shared'
-import { eq, lt } from 'drizzle-orm'
+import { and, eq, lt } from 'drizzle-orm'
 
 import { db } from '../db/index.js'
 import { kiGespraeche, type KiDateiRow, type KiGespraechRow } from '../db/schema.js'
 import { blockFuer, dateienVon, loescheDatei, raeumeOrdnerAuf, type DateiPlatz } from './dateien.js'
+import type { Platz } from './umgebung.js'
 
 /** Eine Nachricht, wie sie gespeichert ist: Dateien stehen nur als Verweis darin. */
 export interface Nachricht {
@@ -31,15 +32,20 @@ function ausZeile(row: KiGespraechRow): Gespraech {
   }
 }
 
-export async function ladeGespraech(userId: string): Promise<Gespraech | null> {
-  const rows = await db.select().from(kiGespraeche).where(eq(kiGespraeche.userId, userId)).limit(1)
+export async function ladeGespraech({ userId, bereich }: Platz): Promise<Gespraech | null> {
+  const rows = await db
+    .select()
+    .from(kiGespraeche)
+    .where(and(eq(kiGespraeche.userId, userId), eq(kiGespraeche.bereich, bereich)))
+    .limit(1)
   return rows[0] ? ausZeile(rows[0]) : null
 }
 
 /** Das laufende Gespräch, oder ein leeres neues. */
-export async function holeGespraech(userId: string): Promise<Gespraech> {
-  await db.insert(kiGespraeche).values({ id: randomUUID(), userId }).onConflictDoNothing()
-  const gespraech = await ladeGespraech(userId)
+export async function holeGespraech(platz: Platz): Promise<Gespraech> {
+  const { userId, bereich } = platz
+  await db.insert(kiGespraeche).values({ id: randomUUID(), userId, bereich }).onConflictDoNothing()
+  const gespraech = await ladeGespraech(platz)
   if (!gespraech) throw new Error('Gespräch konnte nicht angelegt werden')
   return gespraech
 }
@@ -60,8 +66,8 @@ async function loesche(id: string): Promise<void> {
   await db.delete(kiGespraeche).where(eq(kiGespraeche.id, id))
 }
 
-export async function loescheGespraech(userId: string): Promise<void> {
-  const gespraech = await ladeGespraech(userId)
+export async function loescheGespraech(platz: Platz): Promise<void> {
+  const gespraech = await ladeGespraech(platz)
   if (gespraech) await loesche(gespraech.id)
 }
 

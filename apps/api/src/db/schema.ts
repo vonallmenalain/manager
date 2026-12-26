@@ -1056,7 +1056,13 @@ export const widgetGeraete = sqliteTable(
 export type WidgetGeraetRow = typeof widgetGeraete.$inferSelect
 
 /**
- * Das laufende Gespräch mit dem KI Assistenten – höchstens eines je Person.
+ * Das laufende Gespräch mit dem KI Assistenten – höchstens eines je Person und
+ * Bereich.
+ *
+ * `bereich` entscheidet, was der Assistent darin darf: Ein Gespräch der DocBase
+ * sieht und ändert nur die Sammlung, eines des Haushalts nur den Haushalt. Er
+ * steht hier und nicht in der Anfrage, damit auch eine später bestätigte Karte
+ * dort bleibt, wo sie entstanden ist.
  *
  * Es liegt auf dem Server und nicht auf dem Gerät: Ein Auftrag wie „Leg diese
  * vier Dokumente ab" läuft auch dann zu Ende, wenn das Telefon dazwischen in
@@ -1068,17 +1074,21 @@ export type WidgetGeraetRow = typeof widgetGeraete.$inferSelect
  * der Dateien Platzhalter darin, damit nicht jede Runde ein PDF als Base64
  * durch die Datenbank wandert. `verlauf` ist, was die App anzeigt.
  */
-export const kiGespraeche = sqliteTable('ki_gespraeche', {
-  id: text('id').primaryKey(),
-  userId: text('user_id')
-    .notNull()
-    .unique()
-    .references(() => users.id, { onDelete: 'cascade' }),
-  nachrichten: text('nachrichten').notNull().default('[]'),
-  verlauf: text('verlauf').notNull().default('[]'),
-  createdAt: text('created_at').notNull().default(now),
-  updatedAt: text('updated_at').notNull().default(now),
-})
+export const kiGespraeche = sqliteTable(
+  'ki_gespraeche',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    bereich: text('bereich').notNull().default('manager'),
+    nachrichten: text('nachrichten').notNull().default('[]'),
+    verlauf: text('verlauf').notNull().default('[]'),
+    createdAt: text('created_at').notNull().default(now),
+    updatedAt: text('updated_at').notNull().default(now),
+  },
+  (table) => [uniqueIndex('ki_gespraeche_platz_idx').on(table.userId, table.bereich)],
+)
 
 export type KiGespraechRow = typeof kiGespraeche.$inferSelect
 
@@ -1120,8 +1130,8 @@ export const kiAktionen = sqliteTable(
 export type KiAktionRow = typeof kiAktionen.$inferSelect
 
 /**
- * Dateien, die im Gespräch hochgeladen wurden. Das Original liegt in der
- * Freigabe unter `.ki`, bis es jemand ablegen lässt oder das Gespräch endet.
+ * Dateien, die im Gespräch hochgeladen wurden. Das Original liegt in der Ablage
+ * des Bereichs unter `.ki`, bis es jemand ablegen lässt oder das Gespräch endet.
  */
 export const kiDateien = sqliteTable(
   'ki_dateien',
@@ -1130,6 +1140,8 @@ export const kiDateien = sqliteTable(
     gespraechId: text('gespraech_id')
       .notNull()
       .references(() => kiGespraeche.id, { onDelete: 'cascade' }),
+    /** Der des Gesprächs – er bestimmt, in welchem Ordner die Datei liegt. */
+    bereich: text('bereich').notNull().default('manager'),
     /** Die Nummer im Gespräch: „D1". */
     nr: integer('nr').notNull(),
     name: text('name').notNull(),

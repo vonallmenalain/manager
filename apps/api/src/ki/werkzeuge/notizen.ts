@@ -24,7 +24,6 @@ import {
   WerkzeugFehler,
   z,
   zeilen,
-  type Ruf,
   type Umgebung,
   type Werkzeug,
 } from './typen.js'
@@ -34,15 +33,25 @@ const GANZ_BIS = 5
 const ANFANG = 200
 const HOECHSTENS = 60
 
-// Nur die Notizen des Haushalts: Ohne Angabe liefert die Route nie eine der
-// DocBase. Jede Kennung wird deshalb hier nachgeschlagen, bevor etwas geschieht.
-async function ladeNotizen(ruf: Ruf, suche?: string): Promise<Note[]> {
-  const frage = suche ? `?q=${encodeURIComponent(suche)}` : ''
-  return (await ruf<{ notes: Note[] }>('GET', `/api/notes${frage}`)).notes
+const notizenPfad = (u: Umgebung): string => `/api/notes?bereich=${u.bereich}`
+
+/** Wohin die Karte einer Notiz führt. In der DocBase steht sie in der Sammlung. */
+const seiteVon = (id: string, u: Umgebung): string =>
+  u.bereich === 'docbase' ? `/?notiz=${id}` : `/notizen?notiz=${id}`
+
+// Nur die Notizen des eigenen Bereichs. Die Routen für eine einzelne prüfen
+// ihn nicht: Jede Kennung wird deshalb hier nachgeschlagen, bevor etwas geschieht.
+async function ladeNotizen(u: Umgebung, suche?: string, kategorie?: string): Promise<Note[]> {
+  const pfad = [
+    notizenPfad(u),
+    ...(suche ? [`q=${encodeURIComponent(suche)}`] : []),
+    ...(kategorie ? [`categoryId=${encodeURIComponent(kategorie)}`] : []),
+  ].join('&')
+  return (await u.ruf<{ notes: Note[] }>('GET', pfad)).notes
 }
 
 async function findeNotiz(id: string, u: Umgebung): Promise<Note> {
-  const notiz = (await ladeNotizen(u.ruf)).find((kandidat) => kandidat.id === id)
+  const notiz = (await ladeNotizen(u)).find((kandidat) => kandidat.id === id)
   if (!notiz) throw new WerkzeugFehler('Diese Notiz gibt es nicht.')
   return notiz
 }
@@ -118,11 +127,12 @@ export const NOTIZ_WERKZEUGE: Werkzeug[] = [
         .max(100)
         .optional()
         .describe('Ein Wort oder Wortteil, das genau so in Titel oder Text steht.'),
+      kategorie_id: kennung.optional(),
     }),
-    async lies({ suche }, u) {
+    async lies({ suche, kategorie_id }, u) {
       const [notizen, kategorien] = await Promise.all([
-        ladeNotizen(u.ruf, suche),
-        ladeKategorien(u.ruf),
+        ladeNotizen(u, suche, kategorie_id),
+        ladeKategorien(u),
       ])
       return {
         anzahl: notizen.length,
@@ -139,7 +149,7 @@ export const NOTIZ_WERKZEUGE: Werkzeug[] = [
     beschreibung: 'Eine Notiz oder Checkliste mit ganzem Inhalt.',
     eingabe: z.object({ id: kennung }),
     async lies({ id }, u) {
-      return zeige(await findeNotiz(id, u), await ladeKategorien(u.ruf), true)
+      return zeige(await findeNotiz(id, u), await ladeKategorien(u), true)
     },
   }),
 
@@ -195,6 +205,7 @@ export const NOTIZ_WERKZEUGE: Werkzeug[] = [
               : wert.text,
             bodyRich: liste ? null : wert.rich,
             kind: liste ? 'liste' : 'text',
+            bereich: u.bereich,
             categoryId: kategorie.id,
             pinned: angeheftet ?? false,
             shared: geteilt ?? false,
@@ -203,7 +214,7 @@ export const NOTIZ_WERKZEUGE: Werkzeug[] = [
           return {
             ergebnis: { id: note.id, fuer_beide_sichtbar: note.shared },
             kennung: note.id,
-            pfad: `/notizen?notiz=${note.id}`,
+            pfad: seiteVon(note.id, u),
             rueckgaengig: { schritte: [{ methode: 'DELETE', pfad: `/api/notes/${note.id}` }] },
           }
         },
@@ -303,11 +314,11 @@ export const NOTIZ_WERKZEUGE: Werkzeug[] = [
           return {
             ergebnis: { id: vorher.id },
             kennung: vorher.id,
-            pfad: `/notizen?notiz=${vorher.id}`,
+            pfad: seiteVon(vorher.id, u),
             rueckgaengig: {
               schritte: [{ methode: 'PATCH', pfad, koerper: felder(vorher) }],
               unveraendert: {
-                pfad: '/api/notes',
+                pfad: notizenPfad(u),
                 feld: 'notes',
                 wo: { id: vorher.id },
                 felder: ['updatedAt'],

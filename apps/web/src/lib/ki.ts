@@ -1,4 +1,4 @@
-import type { KiAktion, KiDatei, KiEintrag, KiStand, KiZeile } from '@manager/shared'
+import type { Bereich, KiAktion, KiDatei, KiEintrag, KiStand, KiZeile } from '@manager/shared'
 import { KI_FRAGE_OHNE_TEXT } from '@manager/shared'
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 
@@ -18,8 +18,8 @@ import { istVerbindungsfehler } from './offline/verbindung'
 /** Bewusst nicht unter den Abfragen, die offline aufbewahrt werden: Ohne Netz hilft die KI nicht. */
 const STAND = ['ki'] as const
 
-export function useKiStand() {
-  return useQuery({ queryKey: STAND, queryFn: api.kiStand })
+export function useKiStand(bereich: Bereich) {
+  return useQuery({ queryKey: STAND, queryFn: () => api.kiStand(bereich) })
 }
 
 function aendereStand(queryClient: QueryClient, tue: (stand: KiStand) => KiStand): void {
@@ -48,6 +48,7 @@ const NOCHMALS_MS = [500, 1000, 2000, 4000, 8000, 15_000]
  * wieder dazu und bekommt alles nochmals von vorne.
  */
 async function hoereZu(
+  bereich: Bereich,
   queryClient: QueryClient,
   beginne: (beiZeile: (zeile: KiZeile) => void) => Promise<boolean>,
 ): Promise<void> {
@@ -72,7 +73,7 @@ async function hoereZu(
     if (zuEnde) return
     await warte(pause)
     try {
-      if (!(await api.kiLauf(beiZeile))) break
+      if (!(await api.kiLauf(bereich, beiZeile))) break
     } catch (error) {
       if (!istVerbindungsfehler(error)) throw error
       // Kam noch gar nichts an, ist das Gerät offline. Dann nicht lange zögern.
@@ -85,7 +86,11 @@ async function hoereZu(
 
   // Der Server ist fertig, das Ende kam aber nie hier an. Es steht im Gespräch.
   const { frage = '' } = kiSitzung().lauf ?? {}
-  const stand = await queryClient.fetchQuery({ queryKey: STAND, queryFn: api.kiStand, staleTime: 0 })
+  const stand = await queryClient.fetchQuery({
+    queryKey: STAND,
+    queryFn: () => api.kiStand(bereich),
+    staleTime: 0,
+  })
   const angekommen = stand.laeuft || stand.verlauf.length > vorher
   aendereSitzung({
     lauf: null,
@@ -102,7 +107,7 @@ function meldung(error: unknown): string {
  * Eine Frage stellen. Als Änderung und nicht als Abfrage: Solange eine läuft,
  * lädt die App keine neue Fassung von sich selbst (siehe `main.tsx`).
  */
-export function useKiFrage() {
+export function useKiFrage(bereich: Bereich) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async ({ frage, direkt }: { frage: string; direkt: boolean }) => {
@@ -115,7 +120,9 @@ export function useKiFrage() {
           dateien.map(({ nr, name }) => ({ nr, name })),
         ),
       })
-      await hoereZu(queryClient, (beiZeile) => api.kiFrage({ frage, direkt }, beiZeile))
+      await hoereZu(bereich, queryClient, (beiZeile) =>
+        api.kiFrage(bereich, { frage, direkt }, beiZeile),
+      )
     },
     onError: (error, { frage }) => {
       aendereSitzung({ lauf: null, entwurf: kiSitzung().entwurf || frage, fehler: meldung(error) })
@@ -138,10 +145,11 @@ export function useKiAuftrag() {
 }
 
 /** Sich zu einer Antwort dazuschalten, die schon läuft – nach dem Neuladen oder vom anderen Gerät. */
-export function useKiZuhoeren() {
+export function useKiZuhoeren(bereich: Bereich) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: () => hoereZu(queryClient, api.kiLauf),
+    mutationFn: () =>
+      hoereZu(bereich, queryClient, (beiZeile) => api.kiLauf(bereich, beiZeile)),
     onError: (error) => {
       aendereSitzung({ lauf: null, fehler: meldung(error) })
       void queryClient.invalidateQueries({ queryKey: STAND })
@@ -150,14 +158,14 @@ export function useKiZuhoeren() {
   })
 }
 
-export function useKiStopp() {
-  return useMutation({ mutationFn: api.kiStopp, networkMode: 'always' })
+export function useKiStopp(bereich: Bereich) {
+  return useMutation({ mutationFn: () => api.kiStopp(bereich), networkMode: 'always' })
 }
 
-export function useKiNeu() {
+export function useKiNeu(bereich: Bereich) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: api.kiNeu,
+    mutationFn: () => api.kiNeu(bereich),
     onSuccess: (stand) => {
       queryClient.setQueryData<KiStand>(STAND, stand)
       aendereSitzung({ lauf: null, fehler: '' })
@@ -166,20 +174,22 @@ export function useKiNeu() {
 }
 
 /** „Nochmals versuchen", wenn der Assistent abgeschaltet ist. */
-export function useKiPruefen() {
+export function useKiPruefen(bereich: Bereich) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: api.kiPruefen,
+    mutationFn: () => api.kiPruefen(bereich),
     onSuccess: (stand) => queryClient.setQueryData<KiStand>(STAND, stand),
   })
 }
 
-export function useKiSchluessel() {
+export function useKiSchluessel(bereich: Bereich) {
   const queryClient = useQueryClient()
   return useMutation({
     /** Ohne Schlüssel wird der hinterlegte entfernt. */
     mutationFn: (schluessel: string | null) =>
-      schluessel === null ? api.kiSchluesselEntfernen() : api.kiSchluessel(schluessel),
+      schluessel === null
+        ? api.kiSchluesselEntfernen(bereich)
+        : api.kiSchluessel(bereich, schluessel),
     onSuccess: (stand) => queryClient.setQueryData<KiStand>(STAND, stand),
   })
 }
@@ -198,23 +208,23 @@ export function useKiAktion() {
 }
 
 /** Eine Datei einlesen, für die KI aufbereiten und zur nächsten Frage legen. */
-export function useKiDatei() {
+export function useKiDatei(bereich: Bereich) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (file: File) => {
       const gelesen = await dateiEinlesen(file)
       if (!gelesen.ok) throw new ApiRequestError(0, 'file_unreadable', gelesen.meldung)
-      return api.kiDatei(gelesen.datei, await bilderFuerKi(gelesen.datei))
+      return api.kiDatei(bereich, gelesen.datei, await bilderFuerKi(gelesen.datei))
     },
     onSuccess: ({ datei }) =>
       aendereStand(queryClient, (stand) => ({ ...stand, dateien: [...stand.dateien, datei] })),
   })
 }
 
-export function useKiDateiWeg() {
+export function useKiDateiWeg(bereich: Bereich) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (datei: KiDatei) => api.kiDateiWeg(datei.id),
+    mutationFn: (datei: KiDatei) => api.kiDateiWeg(bereich, datei.id),
     onMutate: (datei) =>
       aendereStand(queryClient, (stand) => ({
         ...stand,

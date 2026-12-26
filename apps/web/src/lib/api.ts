@@ -202,6 +202,8 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return payload as T
 }
 
+const kiPfad = (bereich: Bereich, pfad = ''): string => `/api/ki${pfad}?bereich=${bereich}`
+
 /**
  * Eine Antwort, die Zeile für Zeile kommt – so schreibt der KI Assistent.
  * `false`, wenn es nichts zu hören gibt.
@@ -728,41 +730,57 @@ export const api = {
 
   // ---------------------------------------------------------- KI Assistent
 
-  kiStand: () => request<KiStand>('/api/ki'),
+  // Der Bereich steht überall als Pflichtangabe: Wer ihn vergässe, fragte aus
+  // der DocBase heraus den Haushalt.
 
-  kiPruefen: () => request<KiStand>('/api/ki/pruefen', { method: 'POST' }),
+  kiStand: (bereich: Bereich) => request<KiStand>(kiPfad(bereich)),
 
-  kiFrage: (input: KiFrageInput, beiZeile: (zeile: KiZeile) => void) =>
-    zeilenweise('/api/ki/fragen', { method: 'POST', body: JSON.stringify(input) }, beiZeile),
+  kiPruefen: (bereich: Bereich) =>
+    request<KiStand>(kiPfad(bereich, '/pruefen'), { method: 'POST' }),
+
+  kiFrage: (bereich: Bereich, input: KiFrageInput, beiZeile: (zeile: KiZeile) => void) =>
+    zeilenweise(
+      kiPfad(bereich, '/fragen'),
+      { method: 'POST', body: JSON.stringify(input) },
+      beiZeile,
+    ),
 
   /** Den Auftrag aus dem Android-Widget abholen – das geht nur einmal. */
   kiAuftrag: (id: string) =>
     request<KiAuftrag>(`/api/ki/auftraege/${encodeURIComponent(id)}`, { method: 'POST' }),
 
   /** Einer Antwort zuhören, die schon läuft. */
-  kiLauf: (beiZeile: (zeile: KiZeile) => void) => zeilenweise('/api/ki/lauf', {}, beiZeile),
+  kiLauf: (bereich: Bereich, beiZeile: (zeile: KiZeile) => void) =>
+    zeilenweise(kiPfad(bereich, '/lauf'), {}, beiZeile),
 
-  kiStopp: () => request<void>('/api/ki/stopp', { method: 'POST' }),
+  kiStopp: (bereich: Bereich) => request<void>(kiPfad(bereich, '/stopp'), { method: 'POST' }),
 
-  kiNeu: () => request<KiStand>('/api/ki/gespraech', { method: 'DELETE' }),
+  kiNeu: (bereich: Bereich) =>
+    request<KiStand>(kiPfad(bereich, '/gespraech'), { method: 'DELETE' }),
 
   /** Das Original und, bei Bildern, die Fassungen für die KI. */
-  kiDatei: (datei: File, bilder: readonly Blob[]) => {
+  kiDatei: (bereich: Bereich, datei: File, bilder: readonly Blob[]) => {
     const form = new FormData()
     form.append('datei', datei, datei.name)
     for (const bild of bilder) form.append('bild', bild, 'bild.jpg')
-    return request<{ datei: KiDatei }>('/api/ki/dateien', { method: 'POST', body: form })
+    return request<{ datei: KiDatei }>(kiPfad(bereich, '/dateien'), { method: 'POST', body: form })
   },
 
-  kiDateiWeg: (id: string) => request<void>(`/api/ki/dateien/${id}`, { method: 'DELETE' }),
+  kiDateiWeg: (bereich: Bereich, id: string) =>
+    request<void>(kiPfad(bereich, `/dateien/${id}`), { method: 'DELETE' }),
 
+  /** Ohne Bereich: Die Karte wirkt immer dort, wo sie entstanden ist. */
   kiAktion: (id: string, was: 'bestaetigen' | 'verwerfen' | 'rueckgaengig') =>
     request<{ aktion: KiAktion }>(`/api/ki/aktionen/${id}/${was}`, { method: 'POST' }),
 
-  kiSchluessel: (schluessel: string) =>
-    request<KiStand>('/api/ki/schluessel', { method: 'PUT', body: JSON.stringify({ schluessel }) }),
+  kiSchluessel: (bereich: Bereich, schluessel: string) =>
+    request<KiStand>(kiPfad(bereich, '/schluessel'), {
+      method: 'PUT',
+      body: JSON.stringify({ schluessel }),
+    }),
 
-  kiSchluesselEntfernen: () => request<KiStand>('/api/ki/schluessel', { method: 'DELETE' }),
+  kiSchluesselEntfernen: (bereich: Bereich) =>
+    request<KiStand>(kiPfad(bereich, '/schluessel'), { method: 'DELETE' }),
 }
 
 /** Ein Telefon, dessen Widgets mit dem eigenen Konto verbunden sind. */
