@@ -3,7 +3,6 @@ import {
   type ClipboardEvent,
   type FormEvent,
   type KeyboardEvent,
-  type RefObject,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -27,15 +26,11 @@ const LEISE = 'text-slate-500 hover:bg-black/5 dark:text-slate-400 dark:hover:bg
  * „Direkt ausführen".
  */
 export function KiEingabe({
-  feld,
-  auswahl,
   dateien,
   direkt,
   onDirekt,
   onHoehe,
 }: {
-  feld: RefObject<HTMLTextAreaElement | null>
-  auswahl: RefObject<HTMLInputElement | null>
   /** Schon hochgeladen, geht mit der nächsten Frage mit. */
   dateien: KiDatei[]
   direkt: boolean
@@ -50,6 +45,8 @@ export function KiEingabe({
   const diktat = useDiktat()
   const dateiWeg = useKiDateiWeg()
 
+  const feld = useRef<HTMLTextAreaElement>(null)
+  const auswahl = useRef<HTMLInputElement>(null)
   const kasten = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const element = kasten.current
@@ -65,7 +62,7 @@ export function KiEingabe({
     if (!element) return
     element.style.height = 'auto'
     element.style.height = `${element.scrollHeight}px`
-  }, [entwurf, feld])
+  }, [entwurf])
 
   const bereit = (entwurf.trim() !== '' || dateien.length > 0) && anhang.laedt.length === 0
 

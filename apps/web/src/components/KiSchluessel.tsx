@@ -43,7 +43,7 @@ export function KiSchluessel({
       <div className="space-y-4 text-sm leading-relaxed">
         <p>
           Der KI Assistent braucht ein eigenes Konto beim Anbieter Anthropic. Bezahlt wird nur, was
-          er verbraucht. Ein Claude-Abo zählt dafür nicht.
+          er verbraucht. Im Claude-Abo Max ist ein monatliches Guthaben dafür inbegriffen.
         </p>
         <ol className="list-decimal space-y-1 pl-5 marker:text-slate-400">
           <li>
@@ -56,7 +56,8 @@ export function KiSchluessel({
             >
               platform.claude.com
             </a>{' '}
-            anmelden und Guthaben aufladen.
+            anmelden. Dort Guthaben aufladen oder das aus dem Abo auf claude.ai unter Abrechnung
+            verknüpfen.
           </li>
           <li>Dort unter „API keys" einen Schlüssel erstellen und kopieren.</li>
           <li>Hier einfügen.</li>
