@@ -3,7 +3,7 @@ plugins {
 }
 
 // Die Versionsnummer zählt bei jedem Release eins hoch (android/README.md).
-def versionNr = 1
+def versionNr = 2
 
 android {
     namespace = 'app.alae.manager'

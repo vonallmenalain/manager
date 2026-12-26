@@ -4,7 +4,9 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -22,6 +24,10 @@ final class FesterServer implements Api.Transport {
     /** Die offenen Einträge: [Abteilung, Kennung, Text]. */
     final List<String[]> einkauf = new ArrayList<>();
     final JSONArray notizen = new JSONArray();
+    /** Die Kennung, unter der ein Auftrag an den KI Assistenten beim Server liegt. */
+    static final String AUFTRAG = "auftrag-aus-dem-test-0123456789";
+    /** Was hochgeladen wurde, so wie es durchs Netz ginge. */
+    final List<String> hochgeladen = new ArrayList<>();
 
     FesterServer() {
         einkauf.add(new String[] {"Früchte & Gemüse", "e1", "Äpfel"});
@@ -66,6 +72,9 @@ final class FesterServer implements Api.Transport {
             if (!SCHLUESSEL.equals(schluessel)) {
                 return new Api.Antwort(401, "{\"error\":{\"code\":\"unauthorized\",\"message\":\"Nicht verbunden.\"}}");
             }
+            if (methode.equals("POST") && pfad.equals("/api/widget/ki/auftraege")) {
+                return new Api.Antwort(201, new JSONObject().put("id", AUFTRAG).toString());
+            }
             if (methode.equals("GET") && pfad.equals("/api/widget/einkauf")) return new Api.Antwort(200, einkaufJson());
             if (methode.equals("POST") && pfad.equals("/api/widget/einkauf")) {
                 JSONObject d = new JSONObject(json);
@@ -103,6 +112,22 @@ final class FesterServer implements Api.Transport {
             return new Api.Antwort(400, "{\"error\":{\"message\":\"" + e.getMessage() + "\"}}");
         }
         return new Api.Antwort(404, "{\"error\":{\"message\":\"Nicht gefunden.\"}}");
+    }
+
+    @Override
+    public Api.Antwort hochladen(String adresse, String schluessel, Formular formular) throws IOException {
+        anfragen.add("POST " + adresse.replace("https://manager-api.alae.app", "") + " (Datei)");
+        if (offline) throw new IOException("kein Netz");
+        if (!SCHLUESSEL.equals(schluessel)) return new Api.Antwort(401, "");
+        ByteArrayOutputStream aus = new ByteArrayOutputStream();
+        formular.schreiben(aus);
+        if (aus.size() != formular.laenge()) throw new AssertionError("Die Länge stimmt nicht");
+        String text = aus.toString(StandardCharsets.UTF_8.name());
+        if (text.contains("Content-Type: application/zip")) {
+            return new Api.Antwort(400, "{\"error\":{\"message\":\"Dateityp wird nicht unterstützt.\"}}");
+        }
+        hochgeladen.add(text);
+        return new Api.Antwort(201, "{\"datei\":{}}");
     }
 
     private String einkaufJson() throws JSONException {

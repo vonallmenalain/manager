@@ -10,6 +10,9 @@ import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Shader;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.EditText;
+import android.widget.TextView;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -17,6 +20,7 @@ import java.io.FileOutputStream;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
@@ -75,9 +79,57 @@ public class BilderTest {
         speichere(schnell, 180, 70, new File(o, "schnellnotiz-2x1.png"), true);
         speichere(schnell, 70, 70, new File(o, "schnellnotiz-1x1.png"), true);
 
+        int ki = widgets.createWidget(KiWidget.class, R.layout.widget_ki);
+        speichere(ki, 330, 180, new File(o, "ki-4x2.png"), true);
+        speichere(ki, 250, 115, new File(o, "ki-klein.png"), true);
+        KiWidget.setzeDirekt(app, true);
+        speichere(ki, 300, 160, new File(o, "ki-direkt.png"), true);
+        int sprache = widgets.createWidget(KiSpracheWidget.class, R.layout.widget_ki_sprache);
+        speichere(sprache, 85, 100, new File(o, "ki-sprache-1x1.png"), true);
+
         Hilfe.vorbereiten(app, false);
         int fremd = widgets.createWidget(EinkaufWidget.class, R.layout.widget_einkauf);
         speichere(fremd, 260, 280, new File(o, "nicht-verbunden.png"), true);
+    }
+
+    /** Dasselbe im Dunkeln, und das Fenster zum Tippen. */
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-night-xxhdpi")
+    public void dunkel() throws Exception {
+        String ordner = System.getProperty("widget.bild");
+        if (ordner == null) return;
+        File o = new File(ordner);
+        o.mkdirs();
+        int ki = widgets.createWidget(KiWidget.class, R.layout.widget_ki);
+        speichere(ki, 330, 180, new File(o, "ki-4x2-dunkel.png"), true);
+        fenster(new File(o, "ki-fenster-dunkel.png"));
+    }
+
+    @Test
+    public void fenster() throws Exception {
+        String ordner = System.getProperty("widget.bild");
+        if (ordner == null) return;
+        File o = new File(ordner);
+        o.mkdirs();
+        fenster(new File(o, "ki-fenster.png"));
+    }
+
+    private void fenster(File datei) throws Exception {
+        KiActivity a = Robolectric.buildActivity(KiActivity.class, Oeffnen.ki(app, KiActivity.TEXT)).setup().get();
+        ((EditText) a.findViewById(R.id.text)).setText("Leg diese Rechnung ab, zahlbar bis Ende Januar");
+        ViewGroup dateien = a.findViewById(R.id.dateien);
+        a.getLayoutInflater().inflate(R.layout.zeile_datei, dateien);
+        ((TextView) dateien.findViewById(R.id.name)).setText("Rechnung Zahnarzt.pdf");
+        View v = a.getWindow().getDecorView();
+        float d = app.getResources().getDisplayMetrics().density;
+        v.measure(View.MeasureSpec.makeMeasureSpec(Math.round(370 * d), View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(Math.round(800 * d), View.MeasureSpec.AT_MOST));
+        v.layout(0, 0, v.getMeasuredWidth(), v.getMeasuredHeight());
+        Bitmap bild = Bitmap.createBitmap(v.getWidth(), v.getHeight(), Bitmap.Config.ARGB_8888);
+        v.draw(new Canvas(bild));
+        try (FileOutputStream aus = new FileOutputStream(datei)) {
+            bild.compress(Bitmap.CompressFormat.PNG, 100, aus);
+        }
     }
 
     private void speichere(int id, int breiteDp, int hoeheDp, File datei, boolean mitHintergrund) throws Exception {

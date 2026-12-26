@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
     <files-path name="twa_splash" path="twa_splash/" />
+    <!-- Fotos für den KI Assistenten: Dorthin schreibt die Kamera. -->
+    <cache-path name="ki" path="ki/" />
 </paths>

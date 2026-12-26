@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Der Schalter „Direkt ausführen" wie in KiEingabe.tsx: grün, wenn er an ist.
+  Als eigenes Bild, weil ihn sonst jeder Startbildschirm in seinen Farben zeigt.
+-->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_checked="true">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/schalter_an" />
+            <corners android:radius="12dp" />
+            <size android:height="24dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/kreis" />
+            <corners android:radius="12dp" />
+            <size android:height="24dp" />
+        </shape>
+    </item>
+</selector>

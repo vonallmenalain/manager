@@ -1028,7 +1028,8 @@ export type PutzhilfeJahrRow = typeof putzhilfeJahre.$inferSelect
  * Ein Widget auf dem Startbildschirm hat keine Sitzung: Es läuft ausserhalb
  * von Chrome und sieht dessen Cookie nicht. Es bekommt deshalb beim Verbinden
  * einen eigenen Schlüssel, der nur für `/api/widget/*` gilt – Einkaufsliste
- * und Notizen des Haushalts, nicht die Ablage und nicht die DocBase. Wie bei
+ * und Notizen des Haushalts, nicht die Ablage und nicht die DocBase. Dem KI
+ * Assistenten kann es damit Aufträge abgeben, aber keine ausführen. Wie bei
  * den Sitzungen liegt nur sein SHA-256-Hash hier.
  *
  * Er läuft nicht ab: Ein Widget, das nach den Ferien plötzlich „Bitte neu

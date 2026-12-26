@@ -32,6 +32,19 @@ export const kiFrageSchema = z.object({
 
 export type KiFrageInput = z.input<typeof kiFrageSchema>
 
+/** Der Name der Abfrage, mit der das Android-Widget die Seite `/ki` öffnet. */
+export const KI_AUFTRAG_PARAMETER = 'auftrag'
+
+/**
+ * Ein Auftrag aus dem Android-Widget, bis die App ihn abholt und stellt.
+ * `direkt: null`: Das Widget zeigt keinen Schalter, es gilt der auf der Seite.
+ */
+export const kiAuftragSchema = kiFrageSchema.extend({
+  direkt: z.boolean().nullable().default(null),
+})
+
+export type KiAuftrag = z.output<typeof kiAuftragSchema>
+
 export const kiSchluesselSchema = z.object({
   schluessel: z
     .string()

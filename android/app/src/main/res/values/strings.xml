@@ -43,6 +43,27 @@
     <string name="notiz_leer">Die Notiz ist leer.</string>
     <string name="eben_hinzugefuegt">Hinzugefügt: %1$s</string>
 
+    <string name="ki_name">KI Assistent</string>
+    <string name="ki_beschreibung">Frage oder Auftrag eintippen, diktieren oder mit einer Datei schicken.</string>
+    <string name="ki_sprache_name">KI Assistent – Sprache</string>
+    <string name="ki_sprache_beschreibung">So gross wie ein App-Symbol: antippen und sprechen.</string>
+    <string name="ki_teilen_name">Manager KI Assistent</string>
+    <string name="ki_sprechen">Dem KI Assistenten einen Auftrag sprechen</string>
+    <string name="ki_frage">Frage oder Auftrag</string>
+    <string name="ki_anhaengen">Datei anhängen</string>
+    <string name="ki_diktieren">Diktieren</string>
+    <string name="ki_direkt">Direkt ausführen</string>
+    <string name="ki_senden">Senden</string>
+    <string name="ki_sendet">Wird gesendet …</string>
+    <string name="ki_liest">Datei wird gelesen …</string>
+    <string name="ki_datei_weg">«%1$s» entfernen</string>
+    <string name="ki_datei_unlesbar">«%1$s» lässt sich nicht lesen.</string>
+    <string name="ki_datei_gross">«%1$s» ist grösser als 50 MB.</string>
+    <string name="ki_zu_viele">Höchstens %1$d Dateien auf einmal.</string>
+    <string name="ki_foto">Foto %1$s.jpg</string>
+    <string name="ki_ohne_sprache">Auf diesem Telefon fehlt die Spracheingabe von Google.</string>
+    <string name="ki_kein_netz">Keine Verbindung zum Manager. Bitte nochmals senden.</string>
+
     <string name="aktualisieren">Aktualisieren</string>
     <string name="rueckgaengig">%1$s abgehakt · Rückgängig</string>
     <plurals name="offline_warten">

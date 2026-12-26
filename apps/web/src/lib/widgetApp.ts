@@ -1,6 +1,6 @@
 /**
- * Die Android-App «Manager Widget» (Ordner android/ im Repo): drei Widgets für
- * den Startbildschirm – Einkaufsliste, Notizen, Neue Notiz.
+ * Die Android-App «Manager Widget» (Ordner android/ im Repo): Widgets für den
+ * Startbildschirm – Einkaufsliste, Notizen, Neue Notiz und KI Assistent.
  *
  * Die App spricht nicht mit der Sitzung der Web-App, sondern mit einem eigenen
  * Schlüssel, der nur /api/widget/* öffnet. Verbunden wird so:

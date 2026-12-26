@@ -47,10 +47,12 @@ Arbeitsvertrag nach dem Normalarbeitsvertrag – und erinnert an Meldungen und F
 lassen sich weiter bearbeiten – die Änderungen warten auf dem Gerät und gehen zum Server,
 sobald er wieder antwortet –, alles andere zeigt, was zuletzt geladen war, samt der schon
 angesehenen Bilder.
-Für **Android** gibt es dazu die Widget-App «Manager Widget» mit drei Widgets für den
+Für **Android** gibt es dazu die Widget-App «Manager Widget» mit fünf Widgets für den
 Startbildschirm: die offene Einkaufsliste zum Abhaken und Ergänzen, die letzten oder
-ausgewählte Notizen und „Neue Notiz" – installiert und verbunden über das Profilmenü
-(siehe [android/README.md](android/README.md)).
+ausgewählte Notizen, „Neue Notiz" und der KI Assistent – gross mit Eingabefeld, Anhang und
+Schalter, oder klein wie ein App-Symbol zum Antippen und Sprechen. Im Teilen-Menü nimmt
+sie als „Manager KI Assistent" jede Datei samt Auftrag entgegen. Installiert und verbunden
+wird über das Profilmenü (siehe [android/README.md](android/README.md)).
 Der **KI Assistent** oben rechts beantwortet Fragen zu allem, was in der App steht, und
 erledigt Aufträge: Einträge auf die Einkaufsliste, Notizen, Einkommen und Zahlungen,
 Stunden der Putzhilfe, oder ein angehängtes Dokument lesen, beschriften und ablegen. Mit

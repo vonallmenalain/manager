@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import {
   API_ERROR_CODES,
   clientIdSchema,
+  kiAuftragSchema,
   NOTE_BODY_MAX,
   NOTE_TITLE_MAX,
   normalizeForSearch,
@@ -21,6 +22,8 @@ import {
   type NoteRow,
   type User,
 } from '../db/schema.js'
+import { abzuholen } from '../ki/auftraege.js'
+import { empfangeDatei } from '../ki/empfang.js'
 import { apiError, notFound, unauthorized, validationError } from '../lib/errors.js'
 import { notDeleted, searchTextFor, topSortOrder, visibleTo } from '../lib/note-queries.js'
 import { listSections } from '../lib/sections.js'
@@ -50,6 +53,10 @@ import {
  * und neue anlegen. Die Ablage, die Finanzen und die DocBase erreicht er
  * nicht – ein verlorenes Telefon soll nicht mehr preisgeben als das, was
  * ohnehin auf seinem Startbildschirm stand.
+ *
+ * Deshalb beantwortet auch der KI Assistent hier nichts. Das Widget gibt
+ * Auftrag und Dateien nur ab; ausgeführt werden sie in der App, mit deren
+ * Sitzung (ki/auftraege.ts).
  */
 
 declare module 'fastify' {
@@ -391,6 +398,23 @@ const widgetRoutes: FastifyPluginAsync = async (fastify) => {
     const row = inserted[0]
     if (!row) return reply.send({ notiz: { id } })
     return reply.status(201).send({ notiz: alsWidgetNotiz(row) })
+  })
+
+  // Der KI Assistent: Auftrag und Dateien abgeben, mehr nicht.
+
+  fastify.post('/api/widget/ki/auftraege', { preHandler: requireWidget }, async (request, reply) => {
+    const user = request.widgetUser
+    if (!user) return reply.status(401).send(unauthorized())
+    const parsed = kiAuftragSchema.safeParse(request.body)
+    if (!parsed.success) return reply.status(400).send(validationError(parsed.error))
+    return reply.status(201).send({ id: abzuholen.hinterlege(user.id, parsed.data) })
+  })
+
+  /** Sie wartet im Gespräch der Person und geht mit der nächsten Frage mit. */
+  fastify.post('/api/widget/ki/dateien', { preHandler: requireWidget }, async (request, reply) => {
+    const user = request.widgetUser
+    if (!user) return reply.status(401).send(unauthorized())
+    return empfangeDatei(request, reply, user.id)
   })
 }
 

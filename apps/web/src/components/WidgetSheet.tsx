@@ -52,7 +52,7 @@ export function WidgetSheet({ onClose }: { onClose: () => void }) {
       }
     >
       <p className="text-sm text-slate-600 dark:text-slate-300">
-        Für den Startbildschirm von Android gibt es drei Widgets:
+        Für den Startbildschirm von Android gibt es diese Widgets:
       </p>
       <ul className="mt-2 space-y-1 text-sm">
         <li>
@@ -64,7 +64,18 @@ export function WidgetSheet({ onClose }: { onClose: () => void }) {
         <li>
           <strong>Neue Notiz</strong> – schreiben, ohne die App zu öffnen.
         </li>
+        <li>
+          <strong>KI Assistent</strong> – Frage oder Auftrag eintippen, diktieren oder mit einer Datei
+          schicken.
+        </li>
+        <li>
+          <strong>KI Assistent – Sprache</strong> – klein wie ein App-Symbol: antippen und sprechen.
+        </li>
       </ul>
+      <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+        Im Teilen-Menü anderer Apps steht danach «Manager KI Assistent»: Datei teilen und sagen, was damit
+        geschehen soll.
+      </p>
 
       <ol className="mt-4 list-decimal space-y-1 pl-5 text-sm text-slate-600 dark:text-slate-300">
         <li>Die Widget-App «Manager Widget» installieren.</li>
@@ -113,7 +124,7 @@ export function WidgetSheet({ onClose }: { onClose: () => void }) {
         ) : null}
         <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
           Getrennte Widgets zeigen wieder «Verbinden» – sie kommen danach nicht mehr an Einkaufsliste und
-          Notizen.
+          Notizen und nehmen keine Aufträge mehr an.
         </p>
       </div>
     </Modal>
@@ -217,11 +228,11 @@ export function WidgetVerbinden() {
         <>
           <p className="text-sm">
             Die App «Manager Widget» auf diesem Telefon möchte deine Einkaufsliste und deine Notizen
-            anzeigen, Einträge abhaken und neue Notizen speichern.
+            anzeigen, Einträge abhaken, neue Notizen speichern und dem KI Assistenten Aufträge geben.
           </p>
           <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
             Sie bekommt nur darauf Zugriff – nicht auf Dokumente, Finanzen oder die übrigen Bereiche.
-            Trennen lässt sie sich jederzeit unter Profil → Widgets.
+            Was der KI Assistent antwortet, steht nur hier im Manager. Trennen lässt sie sich jederzeit unter Profil → Widgets.
           </p>
           {fehler ? <p className="mt-3 text-sm text-red-600 dark:text-red-400">{fehler}</p> : null}
           <div className="mt-4 grid gap-2">

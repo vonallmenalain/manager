@@ -36,6 +36,8 @@ final class Api {
 
     interface Transport {
         Antwort senden(String methode, String adresse, String schluessel, String json) throws IOException;
+
+        Antwort hochladen(String adresse, String schluessel, Formular formular) throws IOException;
     }
 
     /** Der Schlüssel fehlt oder gilt nicht mehr (im Manager getrennt). */
@@ -65,8 +67,20 @@ final class Api {
             throws IOException, NichtVerbunden, Abgelehnt {
         String schluessel = mitSchluessel ? Verbindung.schluessel(context) : null;
         if (mitSchluessel && schluessel == null) throw new NichtVerbunden();
-        Antwort a = transport.senden(methode, context.getString(R.string.api_url) + pfad, schluessel,
-                daten == null ? null : daten.toString());
+        return auswerten(transport.senden(methode, context.getString(R.string.api_url) + pfad, schluessel,
+                daten == null ? null : daten.toString()), mitSchluessel);
+    }
+
+    /** Schickt eine Datei, bei Bildern mit den Fassungen für die KI ({@link KiBild}). */
+    static JSONObject hochladen(Context context, String pfad, Formular formular)
+            throws IOException, NichtVerbunden, Abgelehnt {
+        String schluessel = Verbindung.schluessel(context);
+        if (schluessel == null) throw new NichtVerbunden();
+        return auswerten(transport.hochladen(context.getString(R.string.api_url) + pfad, schluessel, formular), true);
+    }
+
+    private static JSONObject auswerten(Antwort a, boolean mitSchluessel)
+            throws IOException, NichtVerbunden, Abgelehnt {
         if (a.status == 401 && mitSchluessel) throw new NichtVerbunden();
         if (a.status == 429 || a.status >= 500) throw new IOException("Server antwortet mit " + a.status);
         if (a.status >= 400) throw new Abgelehnt(a.status, meldung(a.text));
@@ -87,19 +101,12 @@ final class Api {
         }
     }
 
-    /** Das echte Netz: HttpURLConnection, JSON hin und zurück. */
+    /** Das echte Netz: HttpURLConnection, JSON oder ein Formular hin, JSON zurück. */
     static final class HttpTransport implements Transport {
         @Override
         public Antwort senden(String methode, String adresse, String schluessel, String json) throws IOException {
-            HttpURLConnection v = (HttpURLConnection) new URL(adresse).openConnection();
+            HttpURLConnection v = verbindung(methode, adresse, schluessel, 20_000);
             try {
-                v.setRequestMethod(methode);
-                v.setConnectTimeout(15_000);
-                v.setReadTimeout(20_000);
-                v.setUseCaches(false);
-                v.setRequestProperty("Accept", "application/json");
-                v.setRequestProperty("User-Agent", "ManagerWidget");
-                if (schluessel != null) v.setRequestProperty("Authorization", "Bearer " + schluessel);
                 if (json != null) {
                     byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
                     v.setDoOutput(true);
@@ -109,12 +116,46 @@ final class Api {
                         aus.write(bytes);
                     }
                 }
-                int status = v.getResponseCode();
-                InputStream ein = status >= 400 ? v.getErrorStream() : v.getInputStream();
-                return new Antwort(status, ein == null ? "" : lesen(ein));
+                return antwort(v);
             } finally {
                 v.disconnect();
             }
+        }
+
+        @Override
+        public Antwort hochladen(String adresse, String schluessel, Formular formular) throws IOException {
+            // Der Server prüft und speichert die Datei, bevor er antwortet.
+            HttpURLConnection v = verbindung("POST", adresse, schluessel, 60_000);
+            try {
+                v.setDoOutput(true);
+                v.setRequestProperty("Content-Type", formular.typ());
+                v.setFixedLengthStreamingMode(formular.laenge());
+                try (OutputStream aus = v.getOutputStream()) {
+                    formular.schreiben(aus);
+                }
+                return antwort(v);
+            } finally {
+                v.disconnect();
+            }
+        }
+
+        private static HttpURLConnection verbindung(String methode, String adresse, String schluessel, int warteMs)
+                throws IOException {
+            HttpURLConnection v = (HttpURLConnection) new URL(adresse).openConnection();
+            v.setRequestMethod(methode);
+            v.setConnectTimeout(15_000);
+            v.setReadTimeout(warteMs);
+            v.setUseCaches(false);
+            v.setRequestProperty("Accept", "application/json");
+            v.setRequestProperty("User-Agent", "ManagerWidget");
+            if (schluessel != null) v.setRequestProperty("Authorization", "Bearer " + schluessel);
+            return v;
+        }
+
+        private static Antwort antwort(HttpURLConnection v) throws IOException {
+            int status = v.getResponseCode();
+            InputStream ein = status >= 400 ? v.getErrorStream() : v.getInputStream();
+            return new Antwort(status, ein == null ? "" : lesen(ein));
         }
 
         private static String lesen(InputStream ein) throws IOException {

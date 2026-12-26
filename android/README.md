@@ -2,7 +2,7 @@
 
 Chrome auf Android kennt keine Widgets für Web-Apps. Darum gibt es hier eine
 kleine Zusatz-App «Manager Widget» neben der installierten Web-App «Manager».
-Sie bringt drei Widgets mit und öffnet https://manager.alae.app/app/ als
+Sie bringt fünf Widgets mit und öffnet https://manager.alae.app/app/ als
 **Trusted Web Activity** (App-Symbol, Kopf eines Widgets, eine Notiz antippen):
 im Chrome, ohne Adressleiste, mit derselben Anmeldung wie die Web-App.
 
@@ -25,18 +25,39 @@ derselbe Aufbau, dieselben Stolperfallen, dieselbe Art zu testen.
 - **Neue Notiz** (2 × 1, schmal nur der Stift):
   - Öffnet das Eingabefenster mit Titel, Text und «Mit dem Haushalt teilen».
   - Neue Notizen sind wie in der App zuerst nur für einen selbst.
+- **KI Assistent** (4 × 2, in Breite und Höhe veränderbar):
+  - Aufgebaut wie das Eingabefeld im Manager: Text, Anhang, Mikrofon, «Direkt ausführen».
+  - Das Feld öffnet ein Fenster mit Tastatur. In einem Widget selbst erlaubt Android keine Eingabe.
+  - Anhang: bis zu zehn Dateien, oder ein Foto aus der Kamera. Bilder bekommt der
+    Assistent in derselben verkleinerten Fassung wie aus der Web-App (`KiBild`).
+  - Der Schalter wirkt direkt im Widget und gilt auch für das Mikrofon und das kleine Widget.
+- **KI Assistent – Sprache** (1 × 1, wie ein App-Symbol):
+  - Ein Tipp, und die Spracheingabe des Telefons hört zu. Das Gesagte geht gleich ab.
+  - Ohne das grosse Widget gilt der Schalter, der im Manager eingestellt ist.
+
+**Im Teilen-Menü** heisst dieselbe Eingabe «Manager KI Assistent» (`.KiTeilen` im Manifest):
+- Ein PDF oder Foto teilen, und das Fenster geht mit der Datei im Anhang auf. Dann tippen
+  oder diktieren, was damit geschehen soll. Mehrere Dateien auf einmal gehen auch.
+- Geteilter Text oder ein Link steht im Feld, mit Platz für den Auftrag darüber.
+- Das geht auch dort, wo Chrome geteilte Dateien nicht an die Web-App weitergibt (seit Version 153).
+
+Ein Auftrag öffnet den Manager, und dort steht die Antwort. Die App selbst führt
+nichts aus: Sie gibt Text und Dateien beim Server ab und öffnet
+`/app/ki?auftrag=<Kennung>` (`KiActivity`, Server: `apps/api/src/ki/auftraege.ts`).
+Dafür muss die Web-App im Netz diese Adresse schon kennen.
 
 **Ohne Netz:**
 - Abhaken, neue Einträge und neue Notizen warten auf dem Telefon (`Warteschlange`).
 - Sie gehen los, sobald wieder Netz da ist (`AbgleichJob`, JobScheduler).
 - Das Widget zeigt so lange «Offline – 2 Änderungen warten».
+- Ein Auftrag an den KI Assistenten wartet nicht. Der Text bleibt im Fenster stehen, bis man ihn nochmals schickt.
 
 ## Verbinden
 
 Die Widgets fragen die API nicht mit der Sitzung der Web-App, sondern mit
 einem eigenen **Schlüssel**. Er öffnet nur `/api/widget/*`: die offene
-Einkaufsliste und die Notizen, nicht Dokumente, Finanzen oder DocBase. So
-läuft das Verbinden:
+Einkaufsliste, die Notizen und das Abgeben von Aufträgen an den KI Assistenten,
+nicht Dokumente, Finanzen oder DocBase. So läuft das Verbinden:
 
 1. Die App öffnet den Manager mit `?widget-verbinden=<Zufallswert>`. Das
    geschieht beim ersten Öffnen vom App-Symbol aus, oder über «Verbinden» im Widget.
@@ -85,7 +106,7 @@ Braucht JDK 17+ und das Android-SDK (Plattform 36).
 
 ```sh
 cd android
-./gradlew testDebugUnitTest   # Widgets, Eingabe, Verbinden, Start; Bilder in app/build/widget/
+./gradlew testDebugUnitTest   # Widgets, Eingabe, KI Assistent, Verbinden, Start; Bilder in app/build/widget/
 ./gradlew lintRelease
 ./gradlew assembleDebug       # app/build/outputs/apk/debug/app-debug.apk
 ```

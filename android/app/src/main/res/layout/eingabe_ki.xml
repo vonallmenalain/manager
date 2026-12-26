@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ein Auftrag an den KI Assistenten, aufgebaut wie das Eingabefeld der App. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingStart="16dp"
+    android:paddingTop="16dp"
+    android:paddingEnd="16dp"
+    android:paddingBottom="12dp">
+
+    <EditText
+        android:id="@+id/text"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:autofillHints=""
+        android:gravity="top|start"
+        android:hint="@string/ki_frage"
+        android:inputType="textCapSentences|textMultiLine|textAutoCorrect"
+        android:maxLength="4000"
+        android:maxLines="8"
+        android:minHeight="72dp"
+        android:minLines="2" />
+
+    <LinearLayout
+        android:id="@+id/dateien"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical" />
+
+    <TextView
+        android:id="@+id/meldung"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:accessibilityLiveRegion="polite"
+        android:textAppearance="?android:attr/textAppearanceSmall"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageButton
+            android:id="@+id/anhaengen"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/knopf_leise"
+            android:contentDescription="@string/ki_anhaengen"
+            android:padding="12dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_anhaengen" />
+
+        <ImageButton
+            android:id="@+id/diktieren"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/knopf_leise"
+            android:contentDescription="@string/ki_diktieren"
+            android:padding="12dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_mikrofon" />
+
+        <Switch
+            android:id="@+id/direkt"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="10dp"
+            android:layout_weight="1"
+            android:gravity="center_vertical|end"
+            android:maxLines="2"
+            android:minHeight="48dp"
+            android:switchMinWidth="40dp"
+            android:switchPadding="8dp"
+            android:text="@string/ki_direkt"
+            android:textSize="14sp"
+            android:thumb="@drawable/schalter_knopf"
+            android:track="@drawable/schalter_bahn" />
+
+        <ImageButton
+            android:id="@+id/senden"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/knopf_akzent"
+            android:contentDescription="@string/ki_senden"
+            android:padding="12dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_senden" />
+    </LinearLayout>
+</LinearLayout>

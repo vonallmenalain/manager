@@ -7,6 +7,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import type {
   Category,
   KiAktion,
+  KiAuftrag,
   KiEintrag,
   KiStand,
   KiZeile,
@@ -666,6 +667,77 @@ describe('Finanzen, Haus und Putzhilfe', () => {
     assert.match(text, /"stunden":2.5/)
     for (const privat of ['Beispielweg', 'Musterhausen', '000 000']) assert.ok(!text.includes(privat))
     assert.equal((await karte(t.anna, aktionen[0] as KiAktion, 'rueckgaengig')).status, 200)
+  })
+})
+
+describe('Android-Widget', () => {
+  let schluessel = ''
+
+  /** Eine Anfrage, wie die Widget-App sie schickt: mit ihrem Schlüssel, ohne Sitzung. */
+  const widget = (url: string, payload: object | FormData, bearer = schluessel) =>
+    t.app.inject({ method: 'POST', url, headers: { authorization: `Bearer ${bearer}` }, payload })
+
+  before(async () => {
+    const { body } = await ruf<{ code: string }>(t.anna, 'POST', '/api/widget/kopplung')
+    const antwort = await t.app.inject({
+      method: 'POST',
+      url: '/api/widget/verbinden',
+      payload: { code: body.code, name: 'Testtelefon' },
+    })
+    schluessel = antwort.json<{ token: string }>().token
+  })
+  beforeEach(async () => {
+    await ruf(t.anna, 'DELETE', '/api/ki/gespraech')
+  })
+
+  const hinterlege = async (payload: object): Promise<string> => {
+    const antwort = await widget('/api/widget/ki/auftraege', payload)
+    assert.equal(antwort.statusCode, 201, antwort.body)
+    return antwort.json<{ id: string }>().id
+  }
+
+  it('gibt einen Auftrag ab, den nur die eigene Person und nur einmal abholt', async () => {
+    const id = await hinterlege({ frage: ' Milch auf die Liste ', direkt: true })
+    const pfad = `/api/ki/auftraege/${id}`
+    assert.equal((await ruf(t.beat, 'POST', pfad)).status, 404)
+    assert.equal((await t.app.inject({ method: 'POST', url: pfad })).statusCode, 401)
+    const { body } = await ruf<KiAuftrag>(t.anna, 'POST', pfad)
+    assert.deepEqual(body, { frage: 'Milch auf die Liste', direkt: true })
+    assert.equal((await ruf(t.anna, 'POST', pfad)).status, 404)
+  })
+
+  it('unterscheidet „ohne Schalter" von „nicht direkt"', async () => {
+    const id = await hinterlege({ frage: 'Milch' })
+    assert.equal((await ruf<KiAuftrag>(t.anna, 'POST', `/api/ki/auftraege/${id}`)).body.direkt, null)
+  })
+
+  it('legt eine Datei zur nächsten Frage', async () => {
+    const formular = new FormData()
+    formular.append('datei', new Blob(['Garantie bis 2028'], { type: 'text/plain' }), 'Garantie.txt')
+    assert.equal((await widget('/api/widget/ki/dateien', formular)).statusCode, 201)
+    const { body } = await ruf<KiStand>(t.anna, 'GET', '/api/ki')
+    assert.deepEqual(
+      body.dateien.map((datei) => datei.name),
+      ['Garantie.txt'],
+    )
+    assert.deepEqual((await ruf<KiStand>(t.beat, 'GET', '/api/ki')).body.dateien, [])
+  })
+
+  it('kommt mit seinem Schlüssel nicht an den Assistenten selbst', async () => {
+    for (const url of ['/api/ki/fragen', '/api/ki/stopp', '/api/ki/auftraege/egal']) {
+      assert.equal((await widget(url, { frage: 'Was verdienen wir?' })).statusCode, 401)
+    }
+    const lesen = await t.app.inject({
+      url: '/api/ki',
+      headers: { authorization: `Bearer ${schluessel}` },
+    })
+    assert.equal(lesen.statusCode, 401)
+  })
+
+  it('verlangt den Schlüssel, nicht die Sitzung', async () => {
+    assert.equal((await ruf(t.anna, 'POST', '/api/widget/ki/auftraege', { frage: 'x' })).status, 401)
+    const fremd = await widget('/api/widget/ki/auftraege', { frage: 'x' }, 'x'.repeat(43))
+    assert.equal(fremd.statusCode, 401)
   })
 })
 

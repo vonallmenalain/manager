@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Manager Widget: drei Widgets für den Android-Startbildschirm (Einkaufsliste,
-  Notizen, Neue Notiz) und dazu der Manager selbst als Trusted Web Activity –
+  Manager Widget: fünf Widgets für den Android-Startbildschirm (Einkaufsliste,
+  Notizen, Neue Notiz, KI Assistent gross und klein) und dazu der Manager
+  selbst als Trusted Web Activity –
   die App öffnet https://manager.alae.app/app/ im Chrome, ohne Adressleiste,
   mit derselben Anmeldung wie die installierte Web-App. Aufbau nach dem
   Bauplan aus dem Jass-Repo (android/README.md).
@@ -72,7 +73,7 @@
         </activity>
         <activity android:name="com.google.androidbrowserhelper.trusted.FocusActivity" />
 
-        <!-- Das Startbild gibt die App so an Chrome weiter. -->
+        <!-- Das Startbild gibt die App so an Chrome weiter, die Kamera legt ihr Foto so ab. -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="@string/datei_anbieter"
@@ -113,6 +114,54 @@
             android:taskAffinity=""
             android:theme="@style/Manager.Dialog"
             android:windowSoftInputMode="stateVisible|adjustResize" />
+
+        <!--
+          Der Auftrag an den KI Assistenten. Bleibt beim Drehen bestehen: Darüber
+          liegt oft die Spracheingabe, die Dateiauswahl oder die Kamera.
+        -->
+        <activity
+            android:name=".KiActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@style/Manager.Dialog"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!--
+          Derselbe Auftrag aus dem Teilen-Menü: ein PDF öffnen, «Teilen», hierher.
+          Der Manager selbst steht dort auch, aber Chrome gibt geteilte Dateien
+          seit Version 153 nicht mehr an Web-Apps weiter (docs/KONZEPT.md, 8.2).
+          Die Typen sind die aus packages/shared/src/documents.ts; octet-stream
+          melden manche Dateimanager statt des richtigen.
+        -->
+        <activity-alias
+            android:name=".KiTeilen"
+            android:exported="true"
+            android:icon="@mipmap/ic_ki"
+            android:label="@string/ki_teilen_name"
+            android:targetActivity=".KiActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/pdf" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="text/*" />
+                <data android:mimeType="application/msword" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+                <data android:mimeType="application/vnd.ms-excel" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
+                <data android:mimeType="application/vnd.ms-powerpoint" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.presentationml.presentation" />
+                <data android:mimeType="application/vnd.oasis.opendocument.text" />
+                <data android:mimeType="application/vnd.oasis.opendocument.spreadsheet" />
+                <data android:mimeType="application/vnd.oasis.opendocument.presentation" />
+                <data android:mimeType="application/rtf" />
+                <data android:mimeType="application/x-pdf" />
+                <data android:mimeType="application/octet-stream" />
+            </intent-filter>
+        </activity-alias>
 
         <!-- Welche Notizen das Widget zeigt (auch: lange drücken → Einstellungen). -->
         <activity
@@ -160,6 +209,30 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_schnellnotiz_info" />
+        </receiver>
+
+        <receiver
+            android:name=".KiWidget"
+            android:exported="true"
+            android:label="@string/ki_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_ki_info" />
+        </receiver>
+
+        <receiver
+            android:name=".KiSpracheWidget"
+            android:exported="true"
+            android:label="@string/ki_sprache_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_ki_sprache_info" />
         </receiver>
 
         <!-- Was offline liegen blieb, geht raus, sobald wieder Netz da ist. -->

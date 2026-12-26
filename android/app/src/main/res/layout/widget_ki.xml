@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KI Assistent: Kopf öffnet das Gespräch, darunter dasselbe wie das Eingabefeld der App. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_hintergrund"
+    android:clipToOutline="true"
+    android:orientation="vertical"
+    android:paddingStart="12dp"
+    android:paddingTop="8dp"
+    android:paddingEnd="12dp"
+    android:paddingBottom="6dp">
+
+    <LinearLayout
+        android:id="@+id/kopf"
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="4dp">
+
+        <ImageView
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_ki" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="@string/ki_name"
+            android:textColor="@color/text"
+            android:textSize="17sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/feld"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:background="@drawable/ki_feld"
+        android:gravity="center_vertical"
+        android:maxLines="1"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:text="@string/ki_frage"
+        android:textColor="@color/leise"
+        android:textSize="16sp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageButton
+            android:id="@+id/anhaengen"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="@drawable/knopf_leise"
+            android:contentDescription="@string/ki_anhaengen"
+            android:padding="10dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_anhaengen" />
+
+        <ImageButton
+            android:id="@+id/diktieren"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="@drawable/knopf_leise"
+            android:contentDescription="@string/ki_diktieren"
+            android:padding="10dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_mikrofon" />
+
+        <Switch
+            android:id="@+id/direkt"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:gravity="center_vertical|end"
+            android:maxLines="2"
+            android:paddingEnd="4dp"
+            android:switchMinWidth="40dp"
+            android:switchPadding="8dp"
+            android:text="@string/ki_direkt"
+            android:textColor="@color/text"
+            android:textSize="14sp"
+            android:thumb="@drawable/schalter_knopf"
+            android:track="@drawable/schalter_bahn" />
+    </LinearLayout>
+</LinearLayout>

@@ -68,6 +68,18 @@ final class Oeffnen {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
+    static Intent ki(Context context, String art) {
+        return new Intent(context, KiActivity.class)
+                .putExtra(KiActivity.EXTRA_ART, art)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+    }
+
+    /** Ein Auftrag an den KI Assistenten: getippt, gesprochen oder mit einer Datei. */
+    static PendingIntent ki(Context context, int code, String art) {
+        return PendingIntent.getActivity(context, code, ki(context, art),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
     /** Eine feste Zahl für eine Kennung – damit die Liste beim Neuzeichnen nicht springt. */
     static long stabileId(String text) {
         long h = 0xcbf29ce484222325L;
