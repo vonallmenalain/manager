@@ -8,6 +8,7 @@ import { startAppUpdate } from '../lib/appUpdate'
 import { kiSitzung } from '../lib/kiSitzung'
 import { offlineStarten } from '../lib/offline/start'
 import { GERAET_GC_MS } from '../lib/offline/zwischenspeicher'
+import { liestVor } from '../lib/vorlesen'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -22,9 +23,11 @@ const queryClient = new QueryClient({
 })
 
 // Wie beim Manager: Der Worker läuft an, bevor irgendetwas gezeichnet wird, und
-// ein diktierter Text im KI Assistenten soll ein Neuladen überstehen.
+// ein diktierter Text im KI Assistenten soll ein Neuladen überstehen, eine
+// vorgelesene Antwort nicht mittendrin verstummen.
 startAppUpdate({
-  speichert: () => queryClient.isMutating() > 0 || kiSitzung().entwurf.trim() !== '',
+  speichert: () =>
+    queryClient.isMutating() > 0 || kiSitzung().entwurf.trim() !== '' || liestVor(),
 })
 
 const container = document.getElementById('root')

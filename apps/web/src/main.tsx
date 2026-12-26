@@ -9,6 +9,7 @@ import { kiSitzung } from './lib/kiSitzung'
 import { wurzelWorkerAnmelden } from './lib/legacyShare'
 import { offlineStarten } from './lib/offline/start'
 import { GERAET_GC_MS } from './lib/offline/zwischenspeicher'
+import { liestVor } from './lib/vorlesen'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -29,9 +30,11 @@ const queryClient = new QueryClient({
 // Vor dem ersten Zeichnen: Der Worker soll unabhängig davon anlaufen, was
 // die App gerade anzeigt – auch der Anmeldebildschirm gehört dazu.
 // Diktierter Text steht im Feld des KI Assistenten, ohne dass der Cursor darin
-// ist – auch er soll ein Neuladen überstehen.
+// ist – auch er soll ein Neuladen überstehen. Eine Antwort, die gerade
+// vorgelesen wird, soll nicht mittendrin verstummen.
 startAppUpdate({
-  speichert: () => queryClient.isMutating() > 0 || kiSitzung().entwurf.trim() !== '',
+  speichert: () =>
+    queryClient.isMutating() > 0 || kiSitzung().entwurf.trim() !== '' || liestVor(),
 })
 // Für das Teilen aus einer Installation von vor dem Umzug (siehe dort).
 wurzelWorkerAnmelden()

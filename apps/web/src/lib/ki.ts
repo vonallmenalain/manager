@@ -14,6 +14,7 @@ import {
   standNach,
 } from './kiSitzung'
 import { istVerbindungsfehler } from './offline/verbindung'
+import { beendeVorlesen } from './vorlesen'
 
 /** Bewusst nicht unter den Abfragen, die offline aufbewahrt werden: Ohne Netz hilft die KI nicht. */
 const STAND = ['ki'] as const
@@ -112,6 +113,7 @@ export function useKiFrage(bereich: Bereich) {
   return useMutation({
     mutationFn: async ({ frage, direkt }: { frage: string; direkt: boolean }) => {
       const dateien = queryClient.getQueryData<KiStand>(STAND)?.dateien ?? []
+      beendeVorlesen()
       aendereSitzung({
         entwurf: '',
         fehler: '',

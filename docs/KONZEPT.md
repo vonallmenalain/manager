@@ -1716,6 +1716,12 @@ oder man die Seite wechselt; die App schaltet sich danach wieder dazu und bekomm
 Anfang an. Je Person und App läuft eine Antwort aufs Mal. Scheitert sie, steht die Frage wieder im Feld. Ein
 Gespräch, das eine Woche niemand fortsetzt, räumt der Server samt den nie abgelegten Dateien weg.
 
+**Vorlesen.** Unter jeder fertigen Antwort steht ein Play-Knopf; ein zweiter Tipp hält an. Es
+spricht die Stimme des Geräts (`lib/vorlesen.ts`): Das kostet nichts, und der Text geht an
+keinen weiteren Anbieter, solange auf dem Gerät eine deutsche Stimme installiert ist.
+Beträge, Daten und Tabellen werden vorher so umgeschrieben, wie man sie sagt („1234 Franken
+50" statt „CHF 1'234.50"). Eine neue Frage, das Mikrofon oder ein Seitenwechsel beenden es.
+
 **Kosten.** Bezahlt wird beim Anbieter nach Verbrauch. Die App zählt mit, zeigt den Anteil am
 Monatslimit (`KI_LIMIT_MONAT`, 100 Dollar für den Haushalt) und hört dort auf. Ist das
 Guthaben weg oder der Schlüssel ungültig, steht das samt der Meldung des Anbieters auf der
@@ -2293,7 +2299,7 @@ eine funktionierende App auf dem Handy.
 | **6** ✅ | **Haus** | PDF-Import der Rechnungen für Strom, Wasser, Abwasser und Kehricht, Verbrauch und Ø Preis je Sparte, Perioden- und Vorjahresvergleich, Diagramme, Ablage des Belegs in den Dokumenten, CSV-Export | Die Nebenkosten des Hauses stehen nicht mehr in einer Tabelle auf dem Desktop |
 | **6a** ✅ | **Hypothek** | Festhypotheken und SARON mit Laufzeit, Zinsen je Quartal mit Prognose nach 30/360, Ø Zinssatz aus den bezahlten Zinsen, Amortisation der 2. Hypothek in Tranchen, Übernahme aus der eigenen Excel-Tabelle, CSV-Export – dazu bei den Nebenkosten der Jahresverlauf je Monat mit Akonto als provisorisch | Auch die Hypothek steht nicht mehr in einer Tabelle auf dem Desktop |
 | **6b** ✅ | **Putzhilfe** | Stunden erfassen, Lohnabrechnung je Monat nach dem vereinfachten Verfahren der AKB (Ferienzuschlag, AHV/IV/EO, ALV, NBU, Quellensteuer), Abschluss mit PDF in den Dokumenten, Überweisung und Zahldatum, Jahresabrechnung mit Lohnausweis-Angaben und erwarteter AKB-Rechnung, Arbeitsvertrag nach NAV Hausdienst Bern, Hinweise für Meldungen und Fristen | Der Haushalt ist Arbeitgeber, ohne eine Lohnbuchhaltung zu führen |
-| **6c** ✅ | **KI Assistent** | Fragen zu allen Bereichen, Aufträge mit oder ohne Bestätigung, Dokumente lesen und ablegen, Diktat, Rückgängig, Monatslimit | Ein Satz genügt, statt die richtige Seite zu suchen |
+| **6c** ✅ | **KI Assistent** | Fragen zu allen Bereichen, Aufträge mit oder ohne Bestätigung, Dokumente lesen und ablegen, Diktat, Vorlesen, Rückgängig, Monatslimit | Ein Satz genügt, statt die richtige Seite zu suchen |
 | **7** | **Feinschliff** | Push-Erinnerungen für Fälligkeiten, Schweizer QR-Rechnung, ~~Offline-Warteschlange für Änderungen~~ (für Einkauf und Notizen gebaut, siehe 8), Backup-Automatik, Papierkorb | Die App denkt mit |
 
 Etappen 0 bis 6c sind gebaut. Was in Etappe 7 noch aussteht, steht in der Tabelle oben;
