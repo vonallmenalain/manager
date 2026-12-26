@@ -4,7 +4,7 @@ Haushalts-Administration als PWA – Dokumente, Pendenzen, Einkaufsliste, Notize
 Finanzen (Zehnten / Fastopfer), die Nebenkosten und die Hypothek des Hauses und die
 Lohnabrechnung der Putzhilfe für zwei Personen.
 
-**Stand: Etappe 6b abgeschlossen** – alle geplanten Bereiche sind gebaut.
+**Stand: Etappe 6c abgeschlossen** – alle geplanten Bereiche sind gebaut.
 Dokumente lassen sich teilen, aufnehmen, verwalten und **über ihren Inhalt
 durchsuchen**: Gescannte Rechnungen werden automatisch gelesen, ein **QR-Code** auf
 einem Brief wird zum Link zum Antippen, und jedes Dokument lässt sich **per Link** an
@@ -51,12 +51,19 @@ Für **Android** gibt es dazu die Widget-App «Manager Widget» mit drei Widgets
 Startbildschirm: die offene Einkaufsliste zum Abhaken und Ergänzen, die letzten oder
 ausgewählte Notizen und „Neue Notiz" – installiert und verbunden über das Profilmenü
 (siehe [android/README.md](android/README.md)).
+Der **KI Assistent** oben rechts beantwortet Fragen zu allem, was in der App steht, und
+erledigt Aufträge: Einträge auf die Einkaufsliste, Notizen, Einkommen und Zahlungen,
+Stunden der Putzhilfe, oder ein angehängtes Dokument lesen, beschriften und ablegen. Mit
+dem Schalter „Direkt ausführen" geschieht das sofort und lässt sich rückgängig machen,
+sonst legt er jeden Auftrag zuerst zur Bestätigung vor.
 Offen ist nur noch der Feinschliff, siehe [Roadmap](docs/KONZEPT.md#12-roadmap).
 
 ## Idee in einem Satz
 
 Ein Dokument vom Handy in unter zehn Sekunden erfassen, per Volltext wiederfinden,
 und jederzeit sehen was noch offen ist – ohne dass Daten das eigene NAS verlassen.
+Die eine Ausnahme ist der KI Assistent: Was er für eine Antwort braucht, geht an den
+Anbieter des Modells. Wer ihn nicht einrichtet, schickt nichts hinaus.
 
 ## Architektur
 

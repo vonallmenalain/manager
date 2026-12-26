@@ -94,7 +94,9 @@
     # Ohne diese Freigabe lehnt der Browser den Zugriff ab, bevor überhaupt
     # jemand gefragt wird. Der Weg über die Kamera-App des Systems käme auch
     # ohne aus – nur kann die App dort nicht zuschneiden.
-    Permissions-Policy = "camera=(self), microphone=(), geolocation=(), interest-cohort=()"
+    # microphone=(self) braucht das Diktat im KI Assistenten. Die Spracherkennung
+    # des Browsers fragt beim ersten Mal selbst noch nach.
+    Permissions-Policy = "camera=(self), microphone=(self), geolocation=(), interest-cohort=()"
     # img-src erlaubt bewusst kein https://manager-api.alae.app: Die Vorschau
     # holt Bilder und gerasterte PDF-Seiten per fetch() – dafür genügt der
     # Eintrag unter connect-src – und zeigt sie als blob: an. Ein <img> direkt

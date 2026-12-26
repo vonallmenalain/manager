@@ -11,6 +11,7 @@ import { DocumentDetail } from './screens/DocumentDetail'
 import { Documents } from './screens/Documents'
 import { Finance } from './screens/Finance'
 import { Haus } from './screens/Haus'
+import { Ki } from './screens/Ki'
 import { Login } from './screens/Login'
 import { Notes } from './screens/Notes'
 import { Putzhilfe } from './screens/Putzhilfe'
@@ -55,6 +56,7 @@ export function App() {
           <Route path="finanzen" element={<Finance />} />
           <Route path="haus" element={<Haus />} />
           <Route path="putzhilfe" element={<Putzhilfe />} />
+          <Route path="ki" element={<Ki user={user} />} />
           {/* Wo das Android-Teilen-Menü landet. Die Adresse steht in
               shareConstants, weil der Service Worker hierher weiterleitet –
               zwei Schreibweisen liessen das Teilen ins Leere laufen. */}

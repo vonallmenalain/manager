@@ -1,13 +1,14 @@
 import type { PublicUser } from '@manager/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 
 import { api, ApiRequestError } from '../lib/api'
 import { useLogout } from '../lib/session'
 import { Button } from './Button'
 import { CategorySheet } from './CategorySheet'
 import { Field } from './Field'
-import { FolderIcon, LogoutIcon, PlusIcon, WidgetIcon } from './icons'
+import { FolderIcon, KiIcon, LogoutIcon, PlusIcon, WidgetIcon } from './icons'
 import { Modal, ModalCloseButton } from './Modal'
 import { WidgetApkLink, WidgetSheet } from './WidgetSheet'
 
@@ -89,6 +90,16 @@ export function ProfileMenu({ user }: { user: PublicUser }) {
             </div>
 
             <div className="my-1 border-t border-slate-200 dark:border-slate-800" />
+            <Link
+              to="/ki"
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-sm transition active:bg-black/5 dark:active:bg-white/10"
+            >
+              <KiIcon className="size-4" />
+              KI Assistent
+            </Link>
+
             {/* Die Kategorien gehören dem Haushalt und nicht dem Konto –
                 anlegen darf sie jeder. Aufgeräumt wird trotzdem hier: Wer
                 Ordnung in der Ablage machen will, sucht sie nicht auf dem

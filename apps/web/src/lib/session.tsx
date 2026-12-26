@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 
 import { api, ApiRequestError } from './api'
+import { vergisSitzung } from './kiSitzung'
 import { istVerbindungsfehler } from './offline/verbindung'
 import { abarbeiten, warteschlangeLeeren } from './offline/warteschlange'
 import { geraetLeeren } from './offline/zwischenspeicher'
@@ -121,6 +122,7 @@ export function useLogout() {
       // geht dabei verloren; wer sich abmeldet, gibt das Gerät aus der Hand.
       warteschlangeLeeren()
       void geraetLeeren()
+      vergisSitzung()
       queryClient.setQueryData(SESSION_KEY, null)
       queryClient.clear()
     },

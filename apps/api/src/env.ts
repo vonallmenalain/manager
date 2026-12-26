@@ -38,6 +38,13 @@ const envSchema = z.object({
    */
   OCR_LANGUAGES: z.string().default('deu+fra+eng'),
 
+  /**
+   * Was der KI Assistent im Monat höchstens kosten darf, in Dollar und für den
+   * ganzen Haushalt zusammen. Den Schlüssel zum Anbieter gibt man in der App
+   * ein, er steht deshalb nicht hier.
+   */
+  KI_LIMIT_MONAT: z.coerce.number().min(0).default(100),
+
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
 })
 
