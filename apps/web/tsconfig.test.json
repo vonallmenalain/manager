@@ -18,6 +18,12 @@
     "src/lib/einlesen.test.ts",
     "src/lib/financeJahr.ts",
     "src/lib/financeJahr.test.ts",
+    "src/lib/kiBilder.ts",
+    "src/lib/kiBilder.test.ts",
+    "src/lib/kiSitzung.ts",
+    "src/lib/kiSitzung.test.ts",
+    "src/lib/kiText.ts",
+    "src/lib/kiText.test.ts",
     "src/lib/offline/auftraege.ts",
     "src/lib/offline/auftraege.test.ts",
     "src/lib/qrLink.ts",
@@ -25,7 +31,9 @@
     "src/lib/shareConstants.ts",
     "src/lib/shareConstants.test.ts",
     "src/lib/shareNote.ts",
-    "src/lib/shareNote.test.ts"
+    "src/lib/shareNote.test.ts",
+    "src/lib/sprache.ts",
+    "src/lib/sprache.test.ts"
   ],
   "exclude": []
 }

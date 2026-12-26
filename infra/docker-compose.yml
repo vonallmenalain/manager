@@ -43,6 +43,10 @@ services:
       # abbrechen statt die fehlende Sprache zu überspringen.
       OCR_LANGUAGES: deu+fra+eng
 
+      # Was der KI Assistent im Monat höchstens kosten darf, in Dollar. Der
+      # Schlüssel zum Anbieter steht nicht hier: Man gibt ihn in der App ein.
+      KI_LIMIT_MONAT: ${KI_LIMIT_MONAT:-100}
+
       LOG_LEVEL: info
 
     volumes:

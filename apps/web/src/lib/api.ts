@@ -20,6 +20,11 @@ import type {
   HypothekImportResult,
   ImportResult,
   IncomeEntry,
+  KiAktion,
+  KiDatei,
+  KiFrageInput,
+  KiStand,
+  KiZeile,
   LoanInput,
   LoginInput,
   ManagedDocument,
@@ -116,7 +121,8 @@ export interface UploadDetails {
   status?: DocumentStatus
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+/** Schickt eine Anfrage und merkt sich, ob der Server antwortet. */
+async function sende(path: string, init: RequestInit): Promise<Response> {
   let response: Response
   try {
     response = await fetch(`${API_URL}${path}`, {
@@ -155,7 +161,27 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   // Cloudflare-Tunnel ohne Gegenstelle etwa. Für die App ist das dasselbe
   // wie keine Verbindung (siehe `offline/verbindung.ts`).
   meldeVerbindung(!istWegFehler(response.status))
+  return response
+}
 
+function fehlerAus(status: number, payload: unknown): ApiRequestError {
+  const error =
+    payload && typeof payload === 'object' && 'error' in payload
+      ? (payload as { error: { code: string; message: string; fields?: Record<string, string> } })
+          .error
+      : null
+
+  return new ApiRequestError(
+    status,
+    error?.code ?? 'unknown',
+    error?.message ?? 'Unerwarteter Fehler.',
+    error?.fields,
+    payload,
+  )
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const response = await sende(path, init)
   if (response.status === 204) return undefined as T
 
   const text = await response.text()
@@ -170,23 +196,41 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     }
   }
 
-  if (!response.ok) {
-    const error =
-      payload && typeof payload === 'object' && 'error' in payload
-        ? (payload as { error: { code: string; message: string; fields?: Record<string, string> } })
-            .error
-        : null
-
-    throw new ApiRequestError(
-      response.status,
-      error?.code ?? 'unknown',
-      error?.message ?? 'Unerwarteter Fehler.',
-      error?.fields,
-      payload,
-    )
-  }
+  if (!response.ok) throw fehlerAus(response.status, payload)
 
   return payload as T
+}
+
+/**
+ * Eine Antwort, die Zeile für Zeile kommt – so schreibt der KI Assistent.
+ * `false`, wenn es nichts zu hören gibt.
+ */
+async function zeilenweise(
+  path: string,
+  init: RequestInit,
+  beiZeile: (zeile: KiZeile) => void,
+): Promise<boolean> {
+  const response = await sende(path, init)
+  if (response.status === 204) return false
+  if (!response.ok || !response.body) {
+    throw fehlerAus(response.status, await response.json().catch(() => null))
+  }
+
+  const leser = response.body.getReader()
+  const text = new TextDecoder()
+  let rest = ''
+  for (;;) {
+    let stueck: ReadableStreamReadResult<Uint8Array>
+    try {
+      stueck = await leser.read()
+    } catch {
+      throw new ApiRequestError(0, 'network_error', 'Die Verbindung wurde unterbrochen.')
+    }
+    if (stueck.done) return true
+    const zeilen = (rest + text.decode(stueck.value, { stream: true })).split('\n')
+    rest = zeilen.pop() ?? ''
+    for (const zeile of zeilen) if (zeile) beiZeile(JSON.parse(zeile) as KiZeile)
+  }
 }
 
 /**
@@ -680,6 +724,40 @@ export const api = {
 
   widgetGeraetTrennen: (id: string) =>
     request<void>(`/api/widget/geraete/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  // ---------------------------------------------------------- KI Assistent
+
+  kiStand: () => request<KiStand>('/api/ki'),
+
+  kiPruefen: () => request<KiStand>('/api/ki/pruefen', { method: 'POST' }),
+
+  kiFrage: (input: KiFrageInput, beiZeile: (zeile: KiZeile) => void) =>
+    zeilenweise('/api/ki/fragen', { method: 'POST', body: JSON.stringify(input) }, beiZeile),
+
+  /** Einer Antwort zuhören, die schon läuft. */
+  kiLauf: (beiZeile: (zeile: KiZeile) => void) => zeilenweise('/api/ki/lauf', {}, beiZeile),
+
+  kiStopp: () => request<void>('/api/ki/stopp', { method: 'POST' }),
+
+  kiNeu: () => request<KiStand>('/api/ki/gespraech', { method: 'DELETE' }),
+
+  /** Das Original und, bei Bildern, die Fassungen für die KI. */
+  kiDatei: (datei: File, bilder: readonly Blob[]) => {
+    const form = new FormData()
+    form.append('datei', datei, datei.name)
+    for (const bild of bilder) form.append('bild', bild, 'bild.jpg')
+    return request<{ datei: KiDatei }>('/api/ki/dateien', { method: 'POST', body: form })
+  },
+
+  kiDateiWeg: (id: string) => request<void>(`/api/ki/dateien/${id}`, { method: 'DELETE' }),
+
+  kiAktion: (id: string, was: 'bestaetigen' | 'verwerfen' | 'rueckgaengig') =>
+    request<{ aktion: KiAktion }>(`/api/ki/aktionen/${id}/${was}`, { method: 'POST' }),
+
+  kiSchluessel: (schluessel: string) =>
+    request<KiStand>('/api/ki/schluessel', { method: 'PUT', body: JSON.stringify({ schluessel }) }),
+
+  kiSchluesselEntfernen: () => request<KiStand>('/api/ki/schluessel', { method: 'DELETE' }),
 }
 
 /** Ein Telefon, dessen Widgets mit dem eigenen Konto verbunden sind. */

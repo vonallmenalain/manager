@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import './index.css'
 import { startAppUpdate } from './lib/appUpdate'
+import { kiSitzung } from './lib/kiSitzung'
 import { wurzelWorkerAnmelden } from './lib/legacyShare'
 import { offlineStarten } from './lib/offline/start'
 import { GERAET_GC_MS } from './lib/offline/zwischenspeicher'
@@ -27,7 +28,11 @@ const queryClient = new QueryClient({
 
 // Vor dem ersten Zeichnen: Der Worker soll unabhängig davon anlaufen, was
 // die App gerade anzeigt – auch der Anmeldebildschirm gehört dazu.
-startAppUpdate({ speichert: () => queryClient.isMutating() > 0 })
+// Diktierter Text steht im Feld des KI Assistenten, ohne dass der Cursor darin
+// ist – auch er soll ein Neuladen überstehen.
+startAppUpdate({
+  speichert: () => queryClient.isMutating() > 0 || kiSitzung().entwurf.trim() !== '',
+})
 // Für das Teilen aus einer Installation von vor dem Umzug (siehe dort).
 wurzelWorkerAnmelden()
 

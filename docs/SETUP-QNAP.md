@@ -289,6 +289,26 @@ kann auch nicht verloren gehen.
 
 ---
 
+## Schritt 8 – KI Assistent einrichten (freiwillig)
+
+Ohne diesen Schritt läuft alles ausser dem KI Assistenten.
+
+1. Auf [platform.claude.com](https://platform.claude.com) anmelden und unter *Billing*
+   Guthaben aufladen. Ein Claude-Abo zählt dafür nicht, abgerechnet wird nach Verbrauch
+2. Unter *API keys* einen Schlüssel erstellen und kopieren
+3. In der App als Verwalter oben rechts **KI Assistent → Einrichten**, den Schlüssel
+   einfügen und speichern. Er wird dabei beim Anbieter geprüft
+
+Am NAS ist nichts zu tun: Der Schlüssel steht verschlüsselt in der Datenbank und nicht in
+der `.env`. Verschlüsselt ist er mit dem `SESSION_SECRET` – wer das ändert, gibt danach
+auch den Schlüssel neu ein.
+
+**Monatslimit:** Für den ganzen Haushalt gelten höchstens 100 Dollar im Monat. Ein anderer
+Betrag steht als `KI_LIMIT_MONAT` in der `.env`; in einer älteren `docker-compose.yml`
+fehlt die Zeile dazu, sie steht in [infra/docker-compose.yml](../infra/docker-compose.yml).
+
+---
+
 ## Wie Aktualisierungen ab jetzt ablaufen
 
 ```
@@ -356,4 +376,6 @@ Dokumenten-Backup mitgenommen.
 | Anmeldebildschirm statt Ersteinrichtung, obwohl noch kein Konto existiert | Die App erreicht das Backend nicht. Prüfen mit `curl -H "Origin: https://manager.alae.app" https://manager-api.alae.app/api/setup/status` – kommt dort `{"needsSetup":true}` samt `access-control-allow-origin`, liegt es an `VITE_API_URL` in Netlify |
 | Browser zeigt eine alte Fassung, die installierte PWA aber die neue | Im Ausgabeordner lag eine Datei auf `/` (z. B. ein `index.html` aus der Zeit vor dem Umzug nach `/app/`). Netlify zieht eine vorhandene Datei jeder Weiterleitung vor – `manager.alae.app` lieferte sie aus, statt auf `/app/` umzuleiten. Die PWA startet direkt auf `/app/` und war deshalb aktuell. Der Ausgabeordner wird seither vor jedem Build geleert, und die Weiterleitung auf `/` steht auf `force` |
 | Nach einem Merge erscheint die neue Fassung nicht | In Netlify unter **Deploys** steht „Auto Publishing Locked". Netlify baut dann zwar weiter, veröffentlicht aber nur den festgehaltenen Deploy. Über **Unlock to start auto publishing** lösen |
+| KI Assistent meldet „in der App deaktiviert" | Der Anbieter lehnt ab, darunter steht seine Meldung: Guthaben aufgebraucht, Schlüssel gelöscht oder Limit beim Anbieter erreicht. Nach dem Beheben **Nochmals versuchen** antippen |
+| KI Assistent ist plötzlich wieder „nicht eingerichtet" | Das `SESSION_SECRET` hat geändert, der gespeicherte Schlüssel lässt sich damit nicht mehr lesen. Neu eingeben |
 | Setup-Bildschirm erscheint erneut | Das `data`-Volume ist nicht korrekt gemountet – die Datenbank landet sonst im Container und ist nach jedem Update weg |

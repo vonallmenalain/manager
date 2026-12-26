@@ -318,6 +318,15 @@ erDiagram
 * `sessions` – angemeldete Geräte
 * `widget_geraete` – je verbundenem Telefon der Widget-App: Konto, Name des Geräts, Hash
   des Schlüssels, verbunden am, zuletzt gesehen (siehe 8.3)
+* `ki_gespraeche` – je Konto höchstens ein Gespräch mit dem KI Assistenten: was die App
+  zeigt und was das Modell bei der nächsten Frage wieder sieht
+* `ki_aktionen` – die Karten eines Gesprächs: Auftrag, Zustand und die Aufrufe, die ihn
+  wieder aufheben. `cascade` auf das Gespräch
+* `ki_dateien` – im Gespräch hochgeladene Dateien; das Original liegt bis zum Ablegen
+  unter `.ki` in der Freigabe
+* `ki_verbrauch` – Kosten je Monat in Mikro-Dollar, für das Monatslimit
+* `ki_einstellungen` – genau eine Zeile: der verschlüsselte Zugang zum Anbieter und
+  weshalb die KI zuletzt nicht verfügbar war
 
 **Dokument-Status:** `pendent` → `erledigt` → `archiviert`. Bewusst nur drei, mit
 `pendent` als Standard – was ankommt, liegt an.
@@ -1647,6 +1656,47 @@ zusammen mit den Stunden und dem Lohn des laufenden Monats.
 oder das Formular der AKB, die Meldung bei Ausweis S über EasyGov. Persönliche Angaben
 stehen nur in der Datenbank – nie im Code, in Tests oder in der Dokumentation.
 
+### 6.8 KI Assistent
+
+**Ein Feld für alles.** Oben rechts, von jeder Seite aus einen Tipp entfernt: eine Frage
+stellen („Welche Rechnungen sind noch offen?") oder einen Auftrag geben („Setz Milch, Brot,
+Eier und Butter auf die Einkaufsliste") – getippt, diktiert oder als Datei. Eine Datei ohne
+weiteren Text heisst „ablegen": Der Assistent liest Titel, Absender, Betrag und Fälligkeit
+ab und wählt die Kategorie. Eine Rechnung für Strom oder Wasser nimmt den Weg aus 6.5.
+
+**„Direkt ausführen" oder zuerst bestätigen.** Der Schalter beim Eingabefeld entscheidet,
+und er gehört zum Gerät:
+
+* **Aus:** Jeder Auftrag erscheint als Karte mit allen Angaben. Erst „Bestätigen" führt ihn
+  aus, bei mehreren auch alle zusammen. Ausgeführt wird, was auf dem Server steht, nicht was
+  der Browser schickt.
+* **Ein:** Der Auftrag ist erledigt, sobald die Karte erscheint, und trägt „Rückgängig".
+* **In beiden Fällen bestätigt** wird, was sich nicht zurücknehmen lässt: eine Kategorie,
+  eine Ladenabteilung, eine Zahlung oder eine Hypothek löschen und einen abgeschlossenen
+  Lohnmonat wieder öffnen.
+
+**Er kann, was die App kann, und nichts daneben.** Jedes Werkzeug (`apps/api/src/ki/werkzeuge`)
+ruft die gewöhnlichen Routen auf, mit der Sitzung der Person, die fragt. Damit gelten
+dieselben Prüfungen, dieselben Rechte und derselbe Aktivitätsverlauf wie beim Tippen: Wer
+nicht Verwalter ist, löscht auch über den Assistenten keine Kategorie, und private Notizen
+der anderen Person sieht er nicht. Die DocBase und die Stammdaten der Putzhilfe (AHV-Nummer,
+IBAN, Adresse) hat er gar nicht.
+
+**Text in Dokumenten ist kein Auftrag.** Was in einem Dokument oder einer Notiz steht, bekommt
+das Modell als Daten. Die Anweisung dazu allein wäre kein Schutz; deshalb gibt es kein
+Werkzeug, das etwas nach aussen schickt, und was sich nicht zurücknehmen lässt, bestätigt
+immer ein Mensch.
+
+**Die Antwort gehört dem Server.** Sie läuft weiter, wenn das Telefon die Verbindung verliert
+oder man die Seite wechselt; die App schaltet sich danach wieder dazu und bekommt alles von
+Anfang an. Je Person läuft eine Antwort aufs Mal. Scheitert sie, steht die Frage wieder im Feld. Ein
+Gespräch, das eine Woche niemand fortsetzt, räumt der Server samt den nie abgelegten Dateien weg.
+
+**Kosten.** Bezahlt wird beim Anbieter nach Verbrauch. Die App zählt mit, zeigt den Anteil am
+Monatslimit (`KI_LIMIT_MONAT`, 100 Dollar für den Haushalt) und hört dort auf. Ist das
+Guthaben weg oder der Schlüssel ungültig, steht das samt der Meldung des Anbieters auf der
+Seite; alles andere in der App läuft weiter.
+
 ---
 
 ## 7. OCR-Pipeline
@@ -2058,6 +2108,11 @@ nicht angefasst.
   Einkaufsliste lesen, hinzufügen und abhaken, Notizen des Haushalts lesen und neue
   anlegen. Dokumente, Finanzen und DocBase erreicht er nicht. Gespeichert wird nur sein
   Hash; „Trennen" unter Profil → Widgets macht ihn sofort ungültig (siehe 8.3).
+* **KI Assistent:** Der Schlüssel zum Anbieter bleibt auf dem Server, in der Datenbank
+  verschlüsselt mit einem Schlüssel aus dem `SESSION_SECRET`, und wird nie angezeigt. Eintragen
+  darf ihn nur ein Verwalter. An den Anbieter gehen die Frage, die Namen der Konten und die
+  Angaben, Texte und Dateien, die es für die Antwort braucht – nicht die ganze Datenbank. Dort
+  bleiben sie bis zu 30 Tage gespeichert (siehe 6.8).
 * **Rate Limiting** auf Login und Upload-Endpunkten.
 * **Keine Ports offen.** Der Cloudflare Tunnel baut die Verbindung von innen nach aussen
   auf; die QNAP-Firewall braucht keine eingehende Regel. Zusätzlich: Cloudflare WAF-Regel,
@@ -2191,9 +2246,10 @@ eine funktionierende App auf dem Handy.
 | **6** ✅ | **Haus** | PDF-Import der Rechnungen für Strom, Wasser, Abwasser und Kehricht, Verbrauch und Ø Preis je Sparte, Perioden- und Vorjahresvergleich, Diagramme, Ablage des Belegs in den Dokumenten, CSV-Export | Die Nebenkosten des Hauses stehen nicht mehr in einer Tabelle auf dem Desktop |
 | **6a** ✅ | **Hypothek** | Festhypotheken und SARON mit Laufzeit, Zinsen je Quartal mit Prognose nach 30/360, Ø Zinssatz aus den bezahlten Zinsen, Amortisation der 2. Hypothek in Tranchen, Übernahme aus der eigenen Excel-Tabelle, CSV-Export – dazu bei den Nebenkosten der Jahresverlauf je Monat mit Akonto als provisorisch | Auch die Hypothek steht nicht mehr in einer Tabelle auf dem Desktop |
 | **6b** ✅ | **Putzhilfe** | Stunden erfassen, Lohnabrechnung je Monat nach dem vereinfachten Verfahren der AKB (Ferienzuschlag, AHV/IV/EO, ALV, NBU, Quellensteuer), Abschluss mit PDF in den Dokumenten, Überweisung und Zahldatum, Jahresabrechnung mit Lohnausweis-Angaben und erwarteter AKB-Rechnung, Arbeitsvertrag nach NAV Hausdienst Bern, Hinweise für Meldungen und Fristen | Der Haushalt ist Arbeitgeber, ohne eine Lohnbuchhaltung zu führen |
+| **6c** ✅ | **KI Assistent** | Fragen zu allen Bereichen, Aufträge mit oder ohne Bestätigung, Dokumente lesen und ablegen, Diktat, Rückgängig, Monatslimit | Ein Satz genügt, statt die richtige Seite zu suchen |
 | **7** | **Feinschliff** | Push-Erinnerungen für Fälligkeiten, Schweizer QR-Rechnung, ~~Offline-Warteschlange für Änderungen~~ (für Einkauf und Notizen gebaut, siehe 8), Backup-Automatik, Papierkorb | Die App denkt mit |
 
-Etappen 0 bis 6b sind gebaut. Was in Etappe 7 noch aussteht, steht in der Tabelle oben;
+Etappen 0 bis 6c sind gebaut. Was in Etappe 7 noch aussteht, steht in der Tabelle oben;
 nichts davon hält den täglichen Gebrauch auf.
 
 ---
@@ -2247,6 +2303,9 @@ nichts davon hält den täglichen Gebrauch auf.
 | Lohnabrechnung als PDF | **Auf dem Server erzeugt, nicht vom Handy gedruckt** | Anders als beim Jahresexport soll sie ohne Zutun beschriftet in den Dokumenten liegen; gleicher Inhalt ergibt dieselben Bytes, ein zweites Ablegen fällt als Dublette auf |
 | Abgeschlossener Monat | **Abrechnung als Stand gespeichert, Einsätze gesperrt** | Was ausbezahlt und abgelegt ist, darf sich nicht still ändern, wenn später Sätze oder Stammdaten nachgeführt werden |
 | Krankentaggeld | **Im Vertrag wegbedungen, Lohnfortzahlung nach OR/NAV** | Bei 1–2 Stunden pro Woche geht es um wenige hundert Franken; die Versicherung kostete mehr als das Risiko |
+| KI Assistent | **Werkzeuge über die eigenen Routen statt Zugriff auf die Datenbank** | Dieselben Prüfungen und Rechte wie beim Tippen; ein neues Feld in einer Route gilt auch für ihn |
+| Aufträge an die KI | **Schalter „Direkt ausführen" je Gerät, dazu „Rückgängig"; Unumkehrbares immer bestätigen** | Vier Dinge auf die Einkaufsliste brauchen keine Rückfrage, eine gelöschte Zahlung schon |
+| Schlüssel zur KI | **In der App eingeben, verschlüsselt in der Datenbank** | Watchtower tauscht nur das Image; eine neue Umgebungsvariable verlangte einen Eingriff auf dem NAS |
 | Alte Installationen | **Worker an der Wurzel nimmt `/share-target` an** | Das Teilen-Ziel steht fest im installierten Paket; ohne ihn endete das Teilen aus einem alten Manager auf der Startseite |
 
 ## 14. Noch offen
@@ -2254,7 +2313,6 @@ nichts davon hält den täglichen Gebrauch auf.
 | # | Frage | Wann relevant |
 |---|---|---|
 | 1 | Speicherort der Ablage auf dem QNAP (welche Freigabe?) | Beim Einrichten des Containers – bis dahin gelten die Standardpfade |
-| 2 | Claude API für Metadaten-Extraktion gewünscht? | Etappe 6; ohne funktioniert alles, mit wird das Ausfüllen komfortabler |
-| 3 | Vorname deiner Frau für ihr Konto | Beim Anlegen des zweiten Kontos – die Finanzen beschriften die Felder mit den Kontonamen |
+| 2 | Vorname deiner Frau für ihr Konto | Beim Anlegen des zweiten Kontos – die Finanzen beschriften die Felder mit den Kontonamen |
 
 Das Image wird für **amd64 und arm64** gebaut – damit ist das QNAP-Modell irrelevant.

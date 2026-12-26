@@ -203,7 +203,7 @@ export const NOTIZ_WERKZEUGE: Werkzeug[] = [
           return {
             ergebnis: { id: note.id, fuer_beide_sichtbar: note.shared },
             kennung: note.id,
-            pfad: '/notizen',
+            pfad: `/notizen?notiz=${note.id}`,
             rueckgaengig: { schritte: [{ methode: 'DELETE', pfad: `/api/notes/${note.id}` }] },
           }
         },
@@ -303,7 +303,7 @@ export const NOTIZ_WERKZEUGE: Werkzeug[] = [
           return {
             ergebnis: { id: vorher.id },
             kennung: vorher.id,
-            pfad: '/notizen',
+            pfad: `/notizen?notiz=${vorher.id}`,
             rueckgaengig: {
               schritte: [{ methode: 'PATCH', pfad, koerper: felder(vorher) }],
               unveraendert: {

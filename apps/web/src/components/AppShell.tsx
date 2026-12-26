@@ -2,7 +2,16 @@ import type { PublicUser } from '@manager/shared'
 import { NavLink, Outlet } from 'react-router-dom'
 
 import { ConnectionBanner } from './ConnectionBanner'
-import { BoltIcon, CartIcon, CoinIcon, DocumentIcon, HomeIcon, NoteIcon, SparkleIcon } from './icons'
+import {
+  BoltIcon,
+  CartIcon,
+  CoinIcon,
+  DocumentIcon,
+  HomeIcon,
+  KiIcon,
+  NoteIcon,
+  SparkleIcon,
+} from './icons'
 import { ProfileMenu } from './ProfileMenu'
 import { UpdateBanner } from './UpdateBanner'
 import { WidgetVerbinden } from './WidgetSheet'
@@ -23,6 +32,23 @@ export function AppShell({ user }: { user: PublicUser }) {
       <header className="pt-safe sticky top-0 z-10 border-b border-slate-200 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-950/90">
         <div className="mx-auto flex w-full max-w-2xl items-center gap-3 px-4 py-3">
           <ProfileMenu user={user} />
+          {/* Oben statt in der Leiste unten: Dort ist kein Platz für einen
+              achten Reiter, und von hier ist er auf jeder Seite einen Tipp
+              entfernt – „setz noch Butter auf die Liste" fällt einem überall
+              ein. */}
+          <NavLink
+            to="/ki"
+            className={({ isActive }) =>
+              `ml-auto flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition ${
+                isActive
+                  ? 'border-brand-800 bg-brand-800 text-white'
+                  : 'border-slate-300 text-brand-800 dark:border-slate-700 dark:text-brand-200'
+              }`
+            }
+          >
+            <KiIcon className="!size-5" />
+            KI Assistent
+          </NavLink>
         </div>
         <ConnectionBanner />
       </header>
