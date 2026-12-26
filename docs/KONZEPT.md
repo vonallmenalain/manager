@@ -1664,6 +1664,10 @@ Eier und Butter auf die Einkaufsliste") – getippt, diktiert oder als Datei. Ei
 weiteren Text heisst „ablegen": Der Assistent liest Titel, Absender, Betrag und Fälligkeit
 ab und wählt die Kategorie. Eine Rechnung für Strom oder Wasser nimmt den Weg aus 6.5.
 
+**Die Seite erklärt sich nicht.** Sie zeigt das Gespräch, das Eingabefeld und wie viel vom
+Monatslimit verbraucht ist. Eine Einleitung, Beispiele zum Antippen und Hinweise unter jeder
+Antwort standen anfangs da und waren zu viel: Wer den Assistenten öffnet, weiss, was er will.
+
 **„Direkt ausführen" oder zuerst bestätigen.** Der Schalter beim Eingabefeld entscheidet,
 und er gehört zum Gerät:
 

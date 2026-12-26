@@ -15,17 +15,7 @@ import { KiSchluessel } from '../components/KiSchluessel'
 import { KiText } from '../components/KiText'
 import { useLocalSetting } from '../lib/einstellungen'
 import { kartenVon, useKiNeu, useKiPruefen, useKiStand, useKiZuhoeren } from '../lib/ki'
-import { aendereSitzung, useKiSitzung } from '../lib/kiSitzung'
-
-const DATEI_BEISPIEL = 'Dokument ablegen'
-const BEISPIELE = [
-  'Setz Milch, Brot, Eier und Butter auf die Einkaufsliste',
-  'Notiz: Am Samstag die Winterreifen wechseln',
-  'Welche Rechnungen sind noch offen?',
-  'Wie viel Zehnten muss ich dieses Jahr noch bezahlen?',
-  'Was hat der Strom dieses Jahr gekostet?',
-  'Die Putzhilfe war heute drei Stunden da',
-]
+import { useKiSitzung } from '../lib/kiSitzung'
 
 /**
  * Der KI Assistent: Fragen zu allem, was in der App steht, und Aufträge, die er
@@ -41,8 +31,6 @@ export function Ki({ user }: { user: PublicUser }) {
   const [direkt, setDirekt] = useLocalSetting('ki.direkt', ['ein', 'aus'], 'aus')
   const [schluessel, setSchluessel] = useState(false)
   const [unten, setUnten] = useState(0)
-  const feld = useRef<HTMLTextAreaElement>(null)
-  const auswahl = useRef<HTMLInputElement>(null)
 
   // Läuft schon eine Antwort, von der diese Seite nichts weiss? Nach dem
   // Neuladen etwa oder vom anderen Gerät aus gestellt.
@@ -67,16 +55,18 @@ export function Ki({ user }: { user: PublicUser }) {
 
   const setHoehe = useCallback((hoehe: number) => setUnten(hoehe), [])
 
-  function nimmBeispiel(text: string) {
-    aendereSitzung({ entwurf: text })
-    feld.current?.focus()
-  }
-
   return (
     <div className="space-y-4" style={{ paddingBottom: stand && !stand.aus ? unten - 24 : 0 }}>
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="text-2xl font-bold">KI Assistent</h1>
-        {stand && !leer ? <NeuesGespraech stand={stand} gesperrt={lauf !== null} /> : null}
+      <div>
+        <div className="flex items-center justify-between gap-2">
+          <h1 className="text-2xl font-bold">KI Assistent</h1>
+          {stand && !leer ? <NeuesGespraech stand={stand} gesperrt={lauf !== null} /> : null}
+        </div>
+        {stand && !stand.aus ? (
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            {verbraucht(stand.verbrauch.prozent)}
+          </p>
+        ) : null}
       </div>
 
       {!stand ? (
@@ -91,36 +81,12 @@ export function Ki({ user }: { user: PublicUser }) {
         )
       ) : (
         <>
-          {leer && !stand.aus ? (
-            <section className="space-y-3">
-              <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-                Frag etwas zu euren Daten oder gib einen Auftrag. Dokumente kannst du anhängen, dann
-                liest er sie und legt sie ab.
-              </p>
-              <ul className="flex flex-wrap gap-2">
-                <li>
-                  <Beispiel onClick={() => auswahl.current?.click()}>📎 {DATEI_BEISPIEL}</Beispiel>
-                </li>
-                {BEISPIELE.map((text) => (
-                  <li key={text}>
-                    <Beispiel onClick={() => nimmBeispiel(text)}>{text}</Beispiel>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-
           {stand.verlauf.map((eintrag) => (
             <Austausch key={eintrag.id} frage={eintrag.frage} dateien={eintrag.dateien}>
               {eintrag.antwort ? <KiText text={eintrag.antwort} /> : null}
               <KiKarten aktionen={kartenVon(stand, eintrag.aktionen)} gesperrt={lauf !== null} />
               {eintrag.fehler ? (
                 <p className="text-sm text-red-600 dark:text-red-400">{eintrag.fehler}</p>
-              ) : null}
-              {eintrag.nachgesehen.length > 0 ? (
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Nachgesehen in: {eintrag.nachgesehen.join(' · ')}
-                </p>
               ) : null}
             </Austausch>
           ))}
@@ -152,30 +118,12 @@ export function Ki({ user }: { user: PublicUser }) {
               onSchluessel={() => setSchluessel(true)}
             />
           ) : (
-            <>
-              <p className="flex flex-wrap items-center gap-x-3 text-xs text-slate-500 dark:text-slate-400">
-                <span>
-                  {direkt === 'ein'
-                    ? 'Aufträge erledigt er sofort. Nur was sich nicht rückgängig machen lässt, bestätigst du.'
-                    : 'Jeden Auftrag legt er dir zuerst zur Bestätigung vor.'}{' '}
-                  Er kann sich irren, kontrolliere Wichtiges.
-                </span>
-                <span>{verbraucht(stand.verbrauch.prozent)}</span>
-                {user.isAdmin ? (
-                  <button onClick={() => setSchluessel(true)} className="min-h-10 font-medium underline">
-                    Zugang
-                  </button>
-                ) : null}
-              </p>
-              <KiEingabe
-                feld={feld}
-                auswahl={auswahl}
-                dateien={lauf ? [] : stand.dateien}
-                direkt={direkt === 'ein'}
-                onDirekt={(ein) => setDirekt(ein ? 'ein' : 'aus')}
-                onHoehe={setHoehe}
-              />
-            </>
+            <KiEingabe
+              dateien={lauf ? [] : stand.dateien}
+              direkt={direkt === 'ein'}
+              onDirekt={(ein) => setDirekt(ein ? 'ein' : 'aus')}
+              onHoehe={setHoehe}
+            />
           )}
         </>
       )}
@@ -247,17 +195,6 @@ function Austausch({
         {children}
       </div>
     </section>
-  )
-}
-
-function Beispiel({ onClick, children }: { onClick: () => void; children: ReactNode }) {
-  return (
-    <button
-      onClick={onClick}
-      className="min-h-11 rounded-2xl border border-slate-300 bg-white px-3.5 py-2 text-left text-sm font-medium text-brand-800 transition active:scale-[0.98] dark:border-slate-700 dark:bg-slate-900 dark:text-brand-200"
-    >
-      {children}
-    </button>
   )
 }
 
