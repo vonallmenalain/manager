@@ -6,6 +6,7 @@ import { deleteExpiredSessions } from './auth/session.js'
 import { closeDb, runMigrations } from './db/index.js'
 import { backfillSearchText, seedCategories } from './db/seed.js'
 import { env } from './env.js'
+import { raeumeGespraecheAuf } from './ki/gespraech.js'
 import { purgeDeletedNotes, removeOrphanedNoteFiles } from './lib/note-files.js'
 import { cleanStaleTemporaryFiles } from './lib/storage.js'
 import { startOcrWorker, stopOcrWorker } from './ocr/index.js'
@@ -65,6 +66,14 @@ async function main(): Promise<void> {
         if (count > 0) app.log.info({ count }, 'Verwaiste Notiz-Dateien entfernt')
       })
       .catch((error: unknown) => app.log.error({ err: error }, 'Aufräumen der Notiz-Dateien fehlgeschlagen'))
+
+    // Gespräche mit dem KI Assistenten, die eine Woche niemand fortgesetzt hat,
+    // samt den Dateien, die darin nur gezeigt und nie abgelegt wurden.
+    void raeumeGespraecheAuf(7 * DAY_MS)
+      .then((count) => {
+        if (count > 0) app.log.info({ count }, 'Alte KI-Gespräche entfernt')
+      })
+      .catch((error: unknown) => app.log.error({ err: error }, 'Aufräumen der KI-Gespräche fehlgeschlagen'))
   }, HOUR_MS)
   cleanup.unref()
 

@@ -41,6 +41,9 @@ export interface DocumentIntake {
   /** Absender und Betrag, wo sie schon feststehen. */
   vendor?: string | null
   amountCents?: number | null
+  /** Fälligkeit und Bemerkung – der KI Assistent liest sie vom Beleg ab. */
+  dueDate?: string | null
+  notes?: string | null
   /** Der Satz für den Verlauf. Ohne Angabe „… hochgeladen". */
   activity?: string
 }
@@ -94,7 +97,13 @@ export async function intakeDocument(intake: DocumentIntake): Promise<DocumentRo
       status: intake.status,
       vendor: intake.vendor ?? null,
       amountCents: intake.amountCents ?? null,
-      searchText: buildSearchText({ title: intake.title, vendor: intake.vendor ?? null }),
+      dueDate: intake.dueDate ?? null,
+      notes: intake.notes ?? null,
+      searchText: buildSearchText({
+        title: intake.title,
+        vendor: intake.vendor ?? null,
+        notes: intake.notes ?? null,
+      }),
     })
     .returning()
 

@@ -1053,3 +1053,124 @@ export const widgetGeraete = sqliteTable(
 )
 
 export type WidgetGeraetRow = typeof widgetGeraete.$inferSelect
+
+/**
+ * Das laufende Gespräch mit dem KI Assistenten – höchstens eines je Person.
+ *
+ * Es liegt auf dem Server und nicht auf dem Gerät: Ein Auftrag wie „Leg diese
+ * vier Dokumente ab" läuft auch dann zu Ende, wenn das Telefon dazwischen in
+ * die Tasche wandert, und die Antwort steht nachher auf jedem Gerät. „Neues
+ * Gespräch" löscht die Zeile samt Aktionen und hochgeladenen Dateien, sonst
+ * erledigt es das stündliche Aufräumen (siehe ki/gespraech.ts).
+ *
+ * `nachrichten` ist das Gespräch, wie es zum Anbieter geht – nur stehen statt
+ * der Dateien Platzhalter darin, damit nicht jede Runde ein PDF als Base64
+ * durch die Datenbank wandert. `verlauf` ist, was die App anzeigt.
+ */
+export const kiGespraeche = sqliteTable('ki_gespraeche', {
+  id: text('id').primaryKey(),
+  userId: text('user_id')
+    .notNull()
+    .unique()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  nachrichten: text('nachrichten').notNull().default('[]'),
+  verlauf: text('verlauf').notNull().default('[]'),
+  createdAt: text('created_at').notNull().default(now),
+  updatedAt: text('updated_at').notNull().default(now),
+})
+
+export type KiGespraechRow = typeof kiGespraeche.$inferSelect
+
+/**
+ * Was der Assistent getan hat oder tun möchte – die Karten im Gespräch.
+ *
+ * `eingabe` ist der Auftrag, wie die KI ihn formuliert hat. Bestätigt jemand
+ * einen Vorschlag, wird genau das ausgeführt und nichts, was der Browser
+ * mitschickt. `rueckgaengig` sind die Aufrufe, die es wieder aufheben.
+ */
+export const kiAktionen = sqliteTable(
+  'ki_aktionen',
+  {
+    id: text('id').primaryKey(),
+    gespraechId: text('gespraech_id')
+      .notNull()
+      .references(() => kiGespraeche.id, { onDelete: 'cascade' }),
+    /** Die Nummer im Gespräch: „V3". */
+    nr: integer('nr').notNull(),
+    werkzeug: text('werkzeug').notNull(),
+    eingabe: text('eingabe').notNull(),
+    titel: text('titel').notNull(),
+    zeilen: text('zeilen').notNull().default('[]'),
+    status: text('status').notNull().default('offen'),
+    meldung: text('meldung'),
+    /** Kennung dessen, was entstanden ist – so kann ein Dokument in eine eben angelegte Kategorie. */
+    kennung: text('kennung'),
+    /** Wohin die Karte führt, etwa `/dokumente/…`. */
+    pfad: text('pfad'),
+    /** Welche Ansichten der App danach veraltet sind. */
+    betrifft: text('betrifft').notNull().default('[]'),
+    rueckgaengig: text('rueckgaengig'),
+    createdAt: text('created_at').notNull().default(now),
+    updatedAt: text('updated_at').notNull().default(now),
+  },
+  (table) => [uniqueIndex('ki_aktionen_nr_idx').on(table.gespraechId, table.nr)],
+)
+
+export type KiAktionRow = typeof kiAktionen.$inferSelect
+
+/**
+ * Dateien, die im Gespräch hochgeladen wurden. Das Original liegt in der
+ * Freigabe unter `.ki`, bis es jemand ablegen lässt oder das Gespräch endet.
+ */
+export const kiDateien = sqliteTable(
+  'ki_dateien',
+  {
+    id: text('id').primaryKey(),
+    gespraechId: text('gespraech_id')
+      .notNull()
+      .references(() => kiGespraeche.id, { onDelete: 'cascade' }),
+    /** Die Nummer im Gespräch: „D1". */
+    nr: integer('nr').notNull(),
+    name: text('name').notNull(),
+    mimeType: text('mime_type').notNull(),
+    sizeBytes: integer('size_bytes').notNull(),
+    sha256: text('sha256').notNull(),
+    /** Verkleinerte Fassungen für die KI, vom Browser gerechnet – nur bei Bildern. */
+    bilder: integer('bilder').notNull().default(0),
+    /** Wie viele Tokens ein PDF braucht, einmal beim Anbieter gezählt. */
+    tokens: integer('tokens'),
+    /** Zu welcher Frage sie gehört; null, solange noch keine gestellt ist. */
+    frageId: text('frage_id'),
+    documentId: text('document_id').references(() => documents.id, { onDelete: 'set null' }),
+    createdAt: text('created_at').notNull().default(now),
+  },
+  (table) => [uniqueIndex('ki_dateien_nr_idx').on(table.gespraechId, table.nr)],
+)
+
+export type KiDateiRow = typeof kiDateien.$inferSelect
+
+/** Was die KI je Monat gekostet hat, in Mikro-Dollar – für das Monatslimit. */
+export const kiVerbrauch = sqliteTable('ki_verbrauch', {
+  /** „2026-12", in Schweizer Zeit. */
+  monat: text('monat').primaryKey(),
+  mikroDollar: integer('mikro_dollar').notNull().default(0),
+})
+
+/**
+ * Eine einzige Zeile mit dem Zugang zur KI.
+ *
+ * Der Schlüssel liegt hier und nicht in der Umgebung des Containers:
+ * Watchtower tauscht nur das Image, eine neue Umgebungsvariable verlangte
+ * einen Eingriff auf dem NAS. Er ist mit dem Sitzungsgeheimnis verschlüsselt
+ * – eine Kopie der Datenbank allein gibt ihn nicht her.
+ */
+export const kiEinstellungen = sqliteTable('ki_einstellungen', {
+  id: integer('id').primaryKey(),
+  schluessel: text('schluessel'),
+  /** Warum die KI zuletzt nicht verfügbar war: guthaben, zugang, limit, modell. */
+  ausGrund: text('aus_grund'),
+  ausMeldung: text('aus_meldung'),
+  ausSeit: text('aus_seit'),
+  updatedBy: text('updated_by').references(() => users.id, { onDelete: 'set null' }),
+  updatedAt: text('updated_at').notNull().default(now),
+})
