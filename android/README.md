@@ -133,7 +133,11 @@ muss man die App einmal deinstallieren und mit dem neuen Schlüssel neu
 installieren; dann gehört auch sein Fingerabdruck in `assetlinks.json`.
 
 Fingerabdruck (SHA-256) des aktuellen Schlüssels (Alias `manager`):
-`16:5E:78:D7:23:FA:28:10:9F:B1:15:12:E7:E2:EB:78:B6:00:E6:B0:72:17:46:49:2B:73:5F:A2:6F:DC:47:38`
+`C6:88:3E:53:EC:A3:3A:B3:00:08:F1:EF:FC:7A:6C:42:2B:17:7F:A8:8F:4D:34:C0:12:DB:8D:64:BF:25:7E:17`
+
+Er gilt seit Version 2 (26.12.2026). Version 1 trug einen anderen Schlüssel. Wer sie noch
+installiert hat, bekommt beim Update «App nicht installiert»: einmal deinstallieren, neu
+installieren und verbinden.
 
 Eine neue Version:
 
