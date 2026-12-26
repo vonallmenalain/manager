@@ -1969,7 +1969,10 @@ Dies ist der einzige Punkt, an dem die Plattformen auseinanderlaufen:
     entweder **ganz** (sie stehen in der Notiz und öffnen sich per Tipp) oder als ihr
     **erkannter Text** (siehe 6.3). Danach geht die Notiz gleich auf.
 
-  Beide Ziele stehen immer da; das für den geteilten Inhalt nicht mögliche ist blass und
+  * **KI Assistent** im Manager – die Dateien hängen danach am Eingabefeld (6.8), und man
+    sagt, was damit geschehen soll. Ein geteilter Text oder Verweis steht schon darin.
+
+  Die Ziele stehen immer alle da; das für den geteilten Inhalt nicht mögliche ist blass und
   trägt den Grund daneben – ein Menü, das je nach Inhalt anders aussieht, lässt einen
   jedes Mal neu suchen. Weggeräumt wird das Geteilte erst, wenn es angekommen ist:
   Scheitert unterwegs etwas, lässt es sich gleich nochmals verwenden.
@@ -2064,7 +2067,7 @@ sie bestimmt, welcher der beiden Wege in Etappe 2 gebaut wird (oder beide).
 
 Chrome auf Android legt für eine PWA keine Widgets an. Darum gibt es eine kleine
 Zusatz-App **«Manager Widget»** (`android/`, Anleitung in `android/README.md`),
-gebaut nach dem Bauplan aus dem Jass-Repo. Sie bringt drei Widgets mit:
+gebaut nach dem Bauplan aus dem Jass-Repo. Sie bringt fünf Widgets mit:
 
 * **Einkaufsliste** – nur die offenen Einträge, nach Abteilung, scrollbar. Antippen
   hakt ab (mit „Rückgängig" für zwei Minuten), **+** öffnet ein Eingabefenster für
@@ -2073,6 +2076,11 @@ gebaut nach dem Bauplan aus dem Jass-Repo. Sie bringt drei Widgets mit:
   auch mehr oder weniger, oder bestimmte Notizen zum Ankreuzen. Antippen öffnet
   die Notiz im Manager (`/app/notizen?notiz=<id>`).
 * **Neue Notiz** – ein Knopf, der das Eingabefenster öffnet, ohne die App zu starten.
+* **KI Assistent** – das Eingabefeld aus 6.8 auf dem Startbildschirm: Text, Anhang,
+  Mikrofon und „Direkt ausführen". Das Feld öffnet ein kleines Fenster, denn in einem
+  Widget selbst erlaubt Android keine Eingabe. Der Schalter wirkt direkt im Widget.
+* **KI Assistent – Sprache** – so gross wie ein App-Symbol. Ein Tipp, und das Telefon
+  hört zu; das Gesagte geht ohne weiteren Tipp ab.
 
 Was ohne Netz abgehakt oder geschrieben wird, wartet auf dem Telefon und geht los,
 sobald wieder Netz da ist. Die App selbst öffnet den Manager als Trusted Web
@@ -2088,6 +2096,20 @@ einen Code (`POST /api/widget/kopplung`, 10 Minuten gültig) und schickt ihn per
 tauscht den Code gegen ihren Schlüssel (`POST /api/widget/verbinden`). Der Server
 speichert davon nur den SHA-256-Hash (`widget_geraete`). Unter Profil → Widgets
 stehen alle verbundenen Telefone mit „Trennen".
+
+**„Manager KI Assistent" im Teilen-Menü** kommt ebenfalls aus dieser App: ein PDF öffnen,
+„Teilen", und das Eingabefenster geht mit der Datei im Anhang auf. Dann tippt oder spricht
+man, was damit geschehen soll. Der Umweg über eine Android-App ist nötig, weil Chrome
+geteilte Dateien seit Version 153 nicht mehr an Web-Apps weitergibt (8.2). Von aussen
+geöffnet hört das Fenster nie von selbst zu und schickt nie von selbst etwas ab.
+
+**Aufträge an den KI Assistenten** führt die Widget-App nicht selbst aus, sonst könnte ihr
+Schlüssel plötzlich alles. Sie gibt Dateien (`POST /api/widget/ki/dateien`) und Text
+(`POST /api/widget/ki/auftraege`) nur ab und öffnet den Manager mit
+`/app/ki?auftrag=<Kennung>`. Die Seite holt den Auftrag mit der Sitzung der Person ab und
+stellt ihn wie eine getippte Frage. Die Kennung gilt zehn Minuten, einmal und nur für das
+eigene Konto. So kann auch kein fremder Link einen Auftrag auslösen: In der Adresse steht
+nie sein Text. Die Antwort und die Karten erscheinen im Manager, nicht im Widget.
 
 Installiert wird die APK aus dem Profilmenü („Widget-App installieren", nur auf
 Android); sie liegt unter `apps/web/public/downloads/` und wird vom Service Worker
@@ -2110,7 +2132,8 @@ nicht angefasst.
 * **CORS:** Strikt auf `https://manager.alae.app` beschränkt, `credentials: true`.
 * **Widgets (Android):** eigener Schlüssel je Telefon, nur für `/api/widget/*` – offene
   Einkaufsliste lesen, hinzufügen und abhaken, Notizen des Haushalts lesen und neue
-  anlegen. Dokumente, Finanzen und DocBase erreicht er nicht. Gespeichert wird nur sein
+  anlegen, Aufträge und Dateien für den KI Assistenten abgeben. Dokumente, Finanzen,
+  DocBase und die Antworten des Assistenten erreicht er nicht. Gespeichert wird nur sein
   Hash; „Trennen" unter Profil → Widgets macht ihn sofort ungültig (siehe 8.3).
 * **KI Assistent:** Der Schlüssel zum Anbieter bleibt auf dem Server, in der Datenbank
   verschlüsselt mit einem Schlüssel aus dem `SESSION_SECRET`, und wird nie angezeigt. Eintragen
@@ -2216,7 +2239,7 @@ manager/
 │   │                   legacy-root/   Abmelde-Worker für die alte Adresse /
 │   │                   wurzel/        /.well-known/assetlinks.json für die Widget-App
 │   └── api/          Fastify + OCR-Worker → Container
-├── android/          Widget-App «Manager Widget» (Einkaufsliste, Notizen, Neue Notiz)
+├── android/          Widget-App «Manager Widget» (Einkaufsliste, Notizen, KI Assistent)
 ├── packages/
 │   └── shared/       Typen, Zod-Schemas, Berechnungslogik (von beiden genutzt)
 ├── infra/

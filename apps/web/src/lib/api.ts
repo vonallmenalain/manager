@@ -21,6 +21,7 @@ import type {
   ImportResult,
   IncomeEntry,
   KiAktion,
+  KiAuftrag,
   KiDatei,
   KiFrageInput,
   KiStand,
@@ -733,6 +734,10 @@ export const api = {
 
   kiFrage: (input: KiFrageInput, beiZeile: (zeile: KiZeile) => void) =>
     zeilenweise('/api/ki/fragen', { method: 'POST', body: JSON.stringify(input) }, beiZeile),
+
+  /** Den Auftrag aus dem Android-Widget abholen – das geht nur einmal. */
+  kiAuftrag: (id: string) =>
+    request<KiAuftrag>(`/api/ki/auftraege/${encodeURIComponent(id)}`, { method: 'POST' }),
 
   /** Einer Antwort zuhören, die schon läuft. */
   kiLauf: (beiZeile: (zeile: KiZeile) => void) => zeilenweise('/api/ki/lauf', {}, beiZeile),

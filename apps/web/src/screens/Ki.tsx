@@ -1,4 +1,11 @@
-import type { KiAus, KiEintrag, KiStand, PublicUser } from '@manager/shared'
+import {
+  KI_AUFTRAG_PARAMETER,
+  KI_FRAGE_OHNE_TEXT,
+  type KiAus,
+  type KiEintrag,
+  type KiStand,
+  type PublicUser,
+} from '@manager/shared'
 import {
   type ReactNode,
   useCallback,
@@ -7,6 +14,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { useSearchParams } from 'react-router-dom'
 
 import { Button } from '../components/Button'
 import { KiEingabe } from '../components/KiEingabe'
@@ -14,8 +22,16 @@ import { KiKarten } from '../components/KiKarte'
 import { KiSchluessel } from '../components/KiSchluessel'
 import { KiText } from '../components/KiText'
 import { useLocalSetting } from '../lib/einstellungen'
-import { kartenVon, useKiNeu, useKiPruefen, useKiStand, useKiZuhoeren } from '../lib/ki'
-import { useKiSitzung } from '../lib/kiSitzung'
+import {
+  kartenVon,
+  useKiAuftrag,
+  useKiFrage,
+  useKiNeu,
+  useKiPruefen,
+  useKiStand,
+  useKiZuhoeren,
+} from '../lib/ki'
+import { aendereSitzung, useKiSitzung } from '../lib/kiSitzung'
 
 /**
  * Der KI Assistent: Fragen zu allem, was in der App steht, und Aufträge, die er
@@ -27,7 +43,7 @@ import { useKiSitzung } from '../lib/kiSitzung'
 export function Ki({ user }: { user: PublicUser }) {
   const query = useKiStand()
   const stand = query.data
-  const { lauf, fehler } = useKiSitzung()
+  const { lauf, fehler, auftrag } = useKiSitzung()
   const [direkt, setDirekt] = useLocalSetting('ki.direkt', ['ein', 'aus'], 'aus')
   const [schluessel, setSchluessel] = useState(false)
   const [unten, setUnten] = useState(0)
@@ -40,11 +56,24 @@ export function Ki({ user }: { user: PublicUser }) {
     if (dazuschalten) hoereZu()
   }, [dazuschalten, hoereZu])
 
+  useAuftragHolen()
+  const { mutate: frageStellen } = useKiFrage()
+  // Während eine andere Antwort entsteht, nähme der Server ihn nicht an.
+  const dran = stand && !stand.laeuft && !lauf && !hoertZu ? auftrag : null
+  useEffect(() => {
+    if (!dran) return
+    aendereSitzung({ auftrag: null })
+    // Den Schalter im Widget hat die Person zuletzt gesehen: Er gilt, und die Seite zieht nach.
+    if (dran.direkt !== null) setDirekt(dran.direkt ? 'ein' : 'aus')
+    frageStellen({ frage: dran.frage, direkt: dran.direkt ?? direkt === 'ein' })
+  }, [dran, direkt, setDirekt, frageStellen])
+
   const leer = stand?.verlauf.length === 0 && !lauf
   const folge = useFolgen(stand !== undefined && !leer, [
     stand?.verlauf.length,
     lauf?.text,
     lauf?.aktionen.length,
+    auftrag,
     fehler,
     unten,
   ])
@@ -102,6 +131,14 @@ export function Ki({ user }: { user: PublicUser }) {
             </Austausch>
           ) : null}
 
+          {auftrag ? (
+            <Austausch frage={auftrag.frage || KI_FRAGE_OHNE_TEXT} dateien={[]}>
+              <p role="status" className="text-sm text-slate-500 dark:text-slate-400">
+                Kommt gleich dran …
+              </p>
+            </Austausch>
+          ) : null}
+
           {fehler ? (
             <p
               role="alert"
@@ -136,6 +173,36 @@ export function Ki({ user }: { user: PublicUser }) {
       ) : null}
     </div>
   )
+}
+
+/** Das Android-Widget öffnet die Seite mit `?auftrag=…`. In der Adresse steht nur die Kennung. */
+function useAuftragHolen(): void {
+  const [suche, setSuche] = useSearchParams()
+  const { mutateAsync } = useKiAuftrag()
+  const id = suche.get(KI_AUFTRAG_PARAMETER)
+  const geholt = useRef<{ id: string; fertig: Promise<unknown> } | null>(null)
+  useEffect(() => {
+    if (!id) return
+    if (geholt.current?.id !== id) {
+      // Was dabei schiefgeht, steht in der Sitzung und damit auf der Seite.
+      geholt.current = { id, fertig: mutateAsync(id).catch(() => undefined) }
+    }
+    // Wer inzwischen woanders ist, wird nicht zurückgeholt.
+    let hier = true
+    void geholt.current.fertig.then(() => {
+      if (!hier) return
+      setSuche(
+        (alt) => {
+          alt.delete(KI_AUFTRAG_PARAMETER)
+          return alt
+        },
+        { replace: true },
+      )
+    })
+    return () => {
+      hier = false
+    }
+  }, [id, mutateAsync, setSuche])
 }
 
 function verbraucht(prozent: number): string {

@@ -53,7 +53,7 @@ const stand: KiStand = {
   dateien: [datei(1), datei(2)],
 }
 
-const laufend: KiSitzung = { entwurf: '', fehler: '', lauf: neuerLauf('Milch', []) }
+const laufend: KiSitzung = { entwurf: '', fehler: '', auftrag: null, lauf: neuerLauf('Milch', []) }
 const nach = (zeilen: KiZeile[], anfang = laufend): KiSitzung => zeilen.reduce(sitzungNach, anfang)
 
 describe('Eine Antwort, während sie entsteht', () => {
@@ -95,7 +95,7 @@ describe('Eine Antwort, während sie entsteht', () => {
       verbrauch,
       eintrag: null,
     }
-    assert.deepEqual(nach([fehler]), { entwurf: 'Milch', lauf: null, fehler: 'Überlastet.' })
+    assert.deepEqual(nach([fehler]), { entwurf: 'Milch', lauf: null, fehler: 'Überlastet.', auftrag: null })
     // Was inzwischen getippt wurde, geht vor.
     assert.equal(nach([fehler], { ...laufend, entwurf: 'Brot' }).entwurf, 'Brot')
     // Selbst abgebrochen: Das braucht keine Meldung.
@@ -106,7 +106,7 @@ describe('Eine Antwort, während sie entsteht', () => {
     const danach = nach([
       { art: 'fehler', fehler: 'x', grund: 'spaeter', aus: null, verbrauch, eintrag },
     ])
-    assert.deepEqual(danach, { entwurf: '', lauf: null, fehler: '' })
+    assert.deepEqual(danach, { entwurf: '', lauf: null, fehler: '', auftrag: null })
   })
 })
 

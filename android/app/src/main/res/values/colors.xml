@@ -11,6 +11,7 @@
     <color name="akzent">#1e3a5f</color>
     <color name="akzent_text">#ffffff</color>
     <color name="kreis">#94a3b8</color>
+    <color name="schalter_an">#059669</color>
     <!-- Notizfarben wie COLOR_STYLES in NoteParts.tsx -->
     <color name="notiz_default">#f1f5f9</color>
     <color name="notiz_gelb">#fffbeb</color>

@@ -2,6 +2,8 @@ import {
   blocksFromText,
   docOfValue,
   formatFileSize,
+  KI_DATEIEN_JE_FRAGE,
+  KI_FRAGE_MAX,
   titleFromFilename,
   toRichValue,
   withWritingLines,
@@ -15,7 +17,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 
 import { AblageFelder } from '../components/AblageFelder'
-import { DocumentIcon, FolderIcon, NoteIcon } from '../components/icons'
+import { DocumentIcon, FolderIcon, KiIcon, NoteIcon } from '../components/icons'
 import { EinfuegeWahl, FortschrittText } from '../components/NoteFiles'
 import { formatEdited } from '../components/NoteParts'
 import { ALLE_TRAY_FELDER, type TrayField } from '../components/PageTray'
@@ -28,6 +30,8 @@ import {
 import { DATEI_ACCEPT } from '../lib/dateitypen'
 import { einlesen, type Eingelesen } from '../lib/einlesen'
 import { useNotes, useSaveNote } from '../lib/household'
+import { useKiDatei } from '../lib/ki'
+import { aendereSitzung, kiSitzung } from '../lib/kiSitzung'
 import {
   dateienAlsBloecke,
   inNotizEinsetzen,
@@ -54,7 +58,7 @@ import { geteilterDateiname, hatText, noteFromShare } from '../lib/shareNote'
  * eigene – wer an die DocBase teilt, landet in der DocBase und kann nur dort
  * ablegen, und umgekehrt.
  *
- * Zwei Ziele, die immer beide dastehen:
+ * Die Ziele, die immer alle dastehen:
  *
  *  - die Ablage (Dokumente im Manager, die Sammlung in der DocBase) – nur für
  *    Dateien, mit Texterkennung und Suche wie jedes hochgeladene Dokument.
@@ -63,7 +67,9 @@ import { geteilterDateiname, hatText, noteFromShare } from '../lib/shareNote'
  *    „Unsortiert" in der Liste liegt, bis man es wiederfindet;
  *  - eine Notiz, neu oder schon vorhanden. Dorthin passt alles: Text und
  *    Verweise als Text, Dateien entweder ganz (sie stehen in der Notiz und
- *    öffnen sich per Tipp) oder als ihr erkannter Text.
+ *    öffnen sich per Tipp) oder als ihr erkannter Text;
+ *  - im Manager der KI Assistent. Die Dateien hängen dort am Eingabefeld, und
+ *    man sagt, was damit geschehen soll.
  *
  * Ein nicht mögliches Ziel verschwindet nicht, sondern wird blass und trägt
  * den Grund als Beschreibung – wer teilt, soll einmal lesen, was diese App mit
@@ -130,6 +136,9 @@ export function Share({ app }: { app: ShareApp }) {
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const save = useSaveNote()
+  const kiDatei = useKiDatei()
+  // Schon hochgeladen, bevor etwas schiefging: Ein zweiter Versuch schickt sie nicht nochmals.
+  const beiDerKi = useRef(new Set<File>())
 
   // null, solange gelesen wird: Ein „nichts angekommen" im selben Moment, in
   // dem der Zwischenspeicher noch antwortet, wäre eine Falschmeldung.
@@ -229,6 +238,37 @@ export function Share({ app }: { app: ShareApp }) {
           ? `Das hat nicht geklappt: ${error.message}`
           : 'Das hat nicht geklappt. Bitte nochmals versuchen.',
       )
+    } finally {
+      if (abbruch.current === controller) abbruch.current = null
+      setArbeit(null)
+    }
+  }
+
+  /**
+   * Zum KI Assistenten: Die Dateien warten dort im Eingabefeld, ein Text steht
+   * schon darin. Abgeschickt wird erst dort – was damit geschehen soll, fehlt ja noch.
+   */
+  async function zurKi(shared: SharedContent) {
+    const controller = new AbortController()
+    abbruch.current = controller
+    setFehler(null)
+    try {
+      for (const [index, file] of shared.files.entries()) {
+        if (beiDerKi.current.has(file)) continue
+        setArbeit({ art: 'datei', schritt: index + 1, von: shared.files.length })
+        await kiDatei.mutateAsync(file)
+        beiDerKi.current.add(file)
+        if (controller.signal.aborted) return
+      }
+      if (shared.files.length === 0) {
+        const teile = [kiSitzung().entwurf, shared.title.trim(), noteFromShare(shared).body]
+        aendereSitzung({ entwurf: teile.filter(Boolean).join('\n').slice(0, KI_FRAGE_MAX) })
+      }
+      await discardSharedContent(sicht.cache)
+      navigate('/ki', { replace: true })
+    } catch (error) {
+      if (controller.signal.aborted) return
+      setFehler(error instanceof Error ? error.message : 'Das hat nicht geklappt. Bitte nochmals versuchen.')
     } finally {
       if (abbruch.current === controller) abbruch.current = null
       setArbeit(null)
@@ -435,6 +475,23 @@ export function Share({ app }: { app: ShareApp }) {
           icon={<NoteIcon className="size-6" />}
           akzent={sicht.akzent}
         />
+
+        {app === 'manager' ? (
+          <Ziel
+            titel="KI Assistent"
+            beschreibung={
+              dateien > KI_DATEIEN_JE_FRAGE
+                ? `Höchstens ${KI_DATEIEN_JE_FRAGE} Dateien auf einmal.`
+                : fehlendeDatei
+                  ? 'Zuerst die Datei oben auswählen.'
+                  : 'Sagen, was damit geschehen soll.'
+            }
+            moeglich={dateien <= KI_DATEIEN_JE_FRAGE && (dateien > 0 || (text && !fehlendeDatei))}
+            onClick={() => void zurKi(content)}
+            icon={<KiIcon className="size-6" />}
+            akzent={sicht.akzent}
+          />
+        ) : null}
       </div>
 
       {(dateien === 0 && !fehlendeDatei) || leereDateien(content.protokoll).length > 0 ? (

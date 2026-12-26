@@ -14,6 +14,10 @@ import android.widget.ListView;
 import android.widget.RemoteViews;
 import android.widget.TextView;
 
+import androidx.core.content.FileProvider;
+
+import org.robolectric.util.ReflectionHelpers;
+
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
@@ -26,10 +30,13 @@ final class Hilfe {
 
     /** Alles frisch: kein Speicher, direkt rechnen, der feste Server statt des Netzes. */
     static FesterServer vorbereiten(Application app, boolean verbunden) {
-        for (String s : new String[] {Verbindung.SPEICHER, Einkauf.SPEICHER, NotizenWidget.SPEICHER, "warteschlange", "abgleich"}) {
+        for (String s : new String[] {Verbindung.SPEICHER, Einkauf.SPEICHER, NotizenWidget.SPEICHER, KiWidget.SPEICHER, "warteschlange", "abgleich"}) {
             app.getSharedPreferences(s, Context.MODE_PRIVATE).edit().clear().commit();
         }
         Abgleich.arbeit = Runnable::run;
+        KiActivity.arbeit = Runnable::run;
+        // Der FileProvider merkt sich seine Ordner; jeder Test hat aber einen eigenen.
+        ReflectionHelpers.<Map<?, ?>>getStaticField(FileProvider.class, "sCache").clear();
         FesterServer server = new FesterServer();
         Api.transport = server;
         if (verbunden) Verbindung.speichern(app, FesterServer.SCHLUESSEL, "Test");

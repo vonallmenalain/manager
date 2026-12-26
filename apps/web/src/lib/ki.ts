@@ -126,6 +126,17 @@ export function useKiFrage() {
   })
 }
 
+/** Den Auftrag abholen, mit dem das Android-Widget die Seite geöffnet hat. */
+export function useKiAuftrag() {
+  return useMutation({
+    mutationFn: api.kiAuftrag,
+    onSuccess: (auftrag) => aendereSitzung({ auftrag, fehler: '' }),
+    onError: (error) => aendereSitzung({ fehler: meldung(error) }),
+    // Gleich nach dem Entsperren steht das Netz oft noch nicht.
+    retry: (versuche, error) => versuche < 4 && istVerbindungsfehler(error),
+  })
+}
+
 /** Sich zu einer Antwort dazuschalten, die schon läuft – nach dem Neuladen oder vom anderen Gerät. */
 export function useKiZuhoeren() {
   const queryClient = useQueryClient()

@@ -6,7 +6,7 @@
  * gleich zur Einkaufsliste wechselt, soll zurückkommen und die Antwort
  * vorfinden – und seinen angefangenen Text auch.
  */
-import type { KiAktion, KiEintrag, KiStand, KiZeile } from '@manager/shared'
+import type { KiAktion, KiAuftrag, KiEintrag, KiStand, KiZeile } from '@manager/shared'
 import { useSyncExternalStore } from 'react'
 
 /** Eine Antwort, während sie entsteht. */
@@ -24,10 +24,12 @@ export interface KiSitzung {
   entwurf: string
   lauf: KiLauf | null
   fehler: string
+  /** Aus dem Android-Widget: geht los, sobald keine andere Antwort mehr entsteht. */
+  auftrag: KiAuftrag | null
 }
 
 const DENKT = 'Denkt nach'
-const LEER: KiSitzung = { entwurf: '', lauf: null, fehler: '' }
+const LEER: KiSitzung = { entwurf: '', lauf: null, fehler: '', auftrag: null }
 
 let sitzung = LEER
 const zuhoerer = new Set<() => void>()
@@ -67,6 +69,7 @@ export function sitzungNach(alt: KiSitzung, zeile: KiZeile): KiSitzung {
     // zurück ins Feld – ausser dort steht inzwischen etwas Neues.
     if (zeile.eintrag) return { ...alt, lauf: null, fehler: '' }
     return {
+      ...alt,
       entwurf: alt.entwurf || (alt.lauf?.frage ?? ''),
       lauf: null,
       fehler: zeile.grund === 'abgebrochen' || zeile.grund === 'aus' ? '' : zeile.fehler,
